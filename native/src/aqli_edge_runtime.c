@@ -2487,7 +2487,7 @@ int aqli_edge_runtime_check_litert_library(char *out_message,
     set_error("out_message and message_capacity are required");
     return AQLI_EDGE_ERROR_INVALID_ARGUMENT;
   }
-  out_message[0] = '\\0';
+  out_message[0] = '\0';
 #if defined(_WIN32)
   snprintf(out_message, message_capacity,
            "LiteRT dynamic-library probing is unsupported on Windows");
@@ -2499,7 +2499,7 @@ int aqli_edge_runtime_check_litert_library(char *out_message,
     char message[512] = "";
     if (!load_litert_invocation_api(&api, message, sizeof(message))) {
       snprintf(out_message, message_capacity, "%s",
-               message[0] == '\\0' ? "LiteRT C API could not be loaded" : message);
+               message[0] == '\0' ? "LiteRT C API could not be loaded" : message);
       set_error(out_message);
       return AQLI_EDGE_ERROR_BACKEND_NOT_LINKED;
     }
