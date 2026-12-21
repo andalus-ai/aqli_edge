@@ -21,6 +21,12 @@ mobile-safe LiteRT and ONNX adapter surfaces.
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*', '../native/include/**/*.h', '../native/generated/include/**/*.h'
   s.public_header_files = 'Classes/**/*.h', '../native/include/**/*.h', '../native/generated/include/**/*.h'
+
+  # The Aqli builder stages validated dynamic XCFrameworks here. Keep this
+  # optional so source-only development and CI remain usable before artifacts
+  # are supplied; when present, CocoaPods embeds them in the host app.
+  vendored_xcframeworks = Dir.glob(File.join(__dir__, 'Frameworks', '*.xcframework')).sort
+  s.vendored_frameworks = vendored_xcframeworks unless vendored_xcframeworks.empty?
   s.dependency 'Flutter'
   s.platform = :ios, '13.0'
 
