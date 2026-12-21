@@ -418,3 +418,16 @@ final result = await aqli.runOperationResult(
 
 await aqli.releaseModelCache();
 ```
+
+## Versioned capability contract
+
+The generated `aqli_edge_profile.json` remains a legacy compatibility profile.
+New builder integrations should use the versioned capability manifest defined
+by [the JSON Schema](assets/aqli_edge_capability.schema.json) and the
+[offline-first capability contract](docs/OFFLINE_FIRST_CAPABILITY_CONTRACT.md).
+The manifest distinguishes model formats, execution backends, operations, and
+per-platform availability states. In particular, linked, packaged, runnable,
+and verified are separate states; a declared feature is not proof of executable
+support. LiteRT and ONNX are the default mobile execution priorities,
+Safetensors is import-only pending validated conversion, and GGUF is deferred
+from the initial mobile profile.
