@@ -10669,7 +10669,7 @@ int aqli_edge_runtime_set_litert_library_path(const char *path) {
   set_error("explicit LiteRT library paths are not supported on Windows");
   return AQLI_EDGE_ERROR_UNSUPPORTED_FEATURE;
 #else
-  char candidate[AQLI_EDGE_LITERT_LIBRARY_PATH_CAPACITY];
+  char candidate[AQLI_EDGE_LITERT_LIBRARY_PATH_CAPACITY] = {0};
   struct stat info;
   size_t length;
   if (path == NULL || path[0] == '\0') {
@@ -10694,7 +10694,9 @@ int aqli_edge_runtime_set_litert_library_path(const char *path) {
   while (atomic_flag_test_and_set_explicit(
       &configured_litert_library_path_lock, memory_order_acquire)) {
   }
-  memcpy(configured_litert_library_path, candidate, sizeof(candidate));
+  memset(configured_litert_library_path, 0,
+         sizeof(configured_litert_library_path));
+  memcpy(configured_litert_library_path, candidate, strlen(candidate) + 1);
   atomic_flag_clear_explicit(&configured_litert_library_path_lock,
                              memory_order_release);
   return AQLI_EDGE_OK;
