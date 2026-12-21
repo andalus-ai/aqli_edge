@@ -185,8 +185,8 @@ class AqliEdgeCapabilityManifest {
       _requiredBool(artifact, 'packaged');
       final hash = artifact['sha256'];
       if (hash != null &&
-          (hash is! String ||
-              !RegExp(r'^[a-fA-F0-9]{64}\\$').hasMatch(hash))) {
+          (hash is! String || hash.length != 64 ||
+              !RegExp(r'^[a-fA-F0-9]+').hasMatch(hash))) {
         throw const FormatException('Invalid artifact sha256');
       }
       _optionalString(artifact['relativePath']);
