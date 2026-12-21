@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'aqli_edge_platform_interface.dart';
 import 'aqli_edge_profile.dart';
+import 'aqli_edge_capability.dart';
 import 'aqli_edge_ffi.dart';
 
 /// An implementation of [AqliEdgePlatform] that uses method channels.
@@ -27,6 +28,30 @@ class MethodChannelAqliEdge extends AqliEdgePlatform {
     } catch (_) {}
 
     return _ffi.getVersion() ?? 'Unknown native version';
+  }
+
+  @override
+  Future<AqliEdgeCapabilityManifest> getCapabilityManifest() async {
+    try {
+      final response = await methodChannel.invokeMapMethod<Object?, Object?>(
+        'getCapabilityManifest',
+      );
+      if (response != null) return AqliEdgeCapabilityManifest.fromJsonMap(response);
+    } on MissingPluginException {
+      // Older native binaries use the legacy profile below.
+    } on FormatException {
+      // Stale or unsupported manifests must never enable an operation.
+    }
+    try {
+      final raw = await rootBundle.loadString(
+        'packages/aqli_edge/assets/aqli_edge_capability.json',
+      );
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return AqliEdgeCapabilityManifest.fromJsonMap(decoded);
+    } catch (_) {
+      // Fall back to legacy metadata without granting execution readiness.
+    }
+    return AqliEdgeCapabilityManifest.fromLegacyProfile(await getRuntimeProfile());
   }
 
   @override
