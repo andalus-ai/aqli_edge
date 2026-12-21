@@ -28,9 +28,9 @@ int main(void) {
     remove(path);
     return 1;
   }
-  status = aqli_edge_runtime_set_litert_library_path(".");
+  status = aqli_edge_runtime_set_litert_library_path("/tmp");
   if (status != AQLI_EDGE_ERROR_INVALID_ARGUMENT) {
-    fprintf(stderr, "relative path was not rejected: %d\n", status);
+    fprintf(stderr, "directory path was not rejected: %d\n", status);
     remove(path);
     return 1;
   }
