@@ -2341,6 +2341,54 @@ static void close_litert_invocation_api(AqliEdgeLiteRtInvocationApi *api) {
   }
 }
 
+static const char *missing_litert_invocation_symbol(
+    const AqliEdgeLiteRtInvocationApi *api) {
+#define AQLI_EDGE_REQUIRE_SYMBOL(field, symbol) \
+  do {                                             \
+    if (api->field == NULL) {                      \
+      return symbol;                               \
+    }                                              \
+  } while (0)
+  if (api == NULL) {
+    return "LiteRT API holder";
+  }
+  AQLI_EDGE_REQUIRE_SYMBOL(create_model, "LiteRtCreateModelFromBuffer");
+  AQLI_EDGE_REQUIRE_SYMBOL(destroy_model, "LiteRtDestroyModel");
+  AQLI_EDGE_REQUIRE_SYMBOL(create_environment, "LiteRtCreateEnvironment");
+  AQLI_EDGE_REQUIRE_SYMBOL(destroy_environment, "LiteRtDestroyEnvironment");
+  AQLI_EDGE_REQUIRE_SYMBOL(create_options, "LiteRtCreateOptions");
+  AQLI_EDGE_REQUIRE_SYMBOL(destroy_options, "LiteRtDestroyOptions");
+  AQLI_EDGE_REQUIRE_SYMBOL(set_hardware_accelerators,
+                           "LiteRtSetOptionsHardwareAccelerators");
+  AQLI_EDGE_REQUIRE_SYMBOL(create_compiled_model, "LiteRtCreateCompiledModel");
+  AQLI_EDGE_REQUIRE_SYMBOL(destroy_compiled_model, "LiteRtDestroyCompiledModel");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_num_signatures, "LiteRtGetNumModelSignatures");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_signature, "LiteRtGetModelSignature");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_signature_key, "LiteRtGetSignatureKey");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_num_inputs, "LiteRtGetNumSignatureInputs");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_num_outputs, "LiteRtGetNumSignatureOutputs");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_input_name, "LiteRtGetSignatureInputName");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_output_name, "LiteRtGetSignatureOutputName");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_input_tensor,
+                           "LiteRtGetSignatureInputTensorByIndex");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_output_tensor,
+                           "LiteRtGetSignatureOutputTensorByIndex");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_ranked_tensor_type, "LiteRtGetRankedTensorType");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_input_requirements,
+                           "LiteRtGetCompiledModelInputBufferRequirements");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_output_requirements,
+                           "LiteRtGetCompiledModelOutputBufferRequirements");
+  AQLI_EDGE_REQUIRE_SYMBOL(create_buffer,
+                           "LiteRtCreateManagedTensorBufferFromRequirements");
+  AQLI_EDGE_REQUIRE_SYMBOL(destroy_buffer, "LiteRtDestroyTensorBuffer");
+  AQLI_EDGE_REQUIRE_SYMBOL(lock_buffer, "LiteRtLockTensorBuffer");
+  AQLI_EDGE_REQUIRE_SYMBOL(unlock_buffer, "LiteRtUnlockTensorBuffer");
+  AQLI_EDGE_REQUIRE_SYMBOL(get_buffer_size, "LiteRtGetTensorBufferSize");
+  AQLI_EDGE_REQUIRE_SYMBOL(run_compiled_model, "LiteRtRunCompiledModel");
+#undef AQLI_EDGE_REQUIRE_SYMBOL
+  return NULL;
+}
+
 static int load_litert_invocation_api(AqliEdgeLiteRtInvocationApi *api,
                                       char *message, size_t message_len) {
   if (api == NULL) {
@@ -2414,26 +2462,17 @@ static int load_litert_invocation_api(AqliEdgeLiteRtInvocationApi *api,
   api->run_compiled_model = (LiteRtRunCompiledModelFn)dlsym(
       api->library, "LiteRtRunCompiledModel");
 
-  if (api->create_model == NULL || api->destroy_model == NULL ||
-      api->create_environment == NULL || api->destroy_environment == NULL ||
-      api->create_options == NULL || api->destroy_options == NULL ||
-      api->set_hardware_accelerators == NULL ||
-      api->create_compiled_model == NULL ||
-      api->destroy_compiled_model == NULL ||
-      api->get_num_signatures == NULL || api->get_signature == NULL ||
-      api->get_signature_key == NULL || api->get_num_inputs == NULL ||
-      api->get_num_outputs == NULL || api->get_input_name == NULL ||
-      api->get_output_name == NULL || api->get_input_tensor == NULL ||
-      api->get_output_tensor == NULL || api->get_ranked_tensor_type == NULL ||
-      api->get_input_requirements == NULL ||
-      api->get_output_requirements == NULL || api->create_buffer == NULL ||
-      api->destroy_buffer == NULL || api->lock_buffer == NULL ||
-      api->unlock_buffer == NULL || api->get_buffer_size == NULL ||
-      api->run_compiled_model == NULL) {
-    snprintf(message, message_len,
-             "LiteRT C API symbols required for decode invocation are missing");
-    close_litert_invocation_api(api);
-    return 0;
+  {
+    const char *missing_symbol = missing_litert_invocation_symbol(api);
+    if (missing_symbol != NULL) {
+      snprintf(message, message_len,
+               "LiteRT C API compatibility failure: missing required symbol %s",
+               missing_symbol);
+      snprintf(last_litert_loader_error, sizeof(last_litert_loader_error),
+               "missing required symbol %s", missing_symbol);
+      close_litert_invocation_api(api);
+      return 0;
+    }
   }
 
   return 1;
