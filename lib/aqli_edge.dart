@@ -1,8 +1,10 @@
 import 'aqli_edge_platform_interface.dart';
 import 'aqli_edge_profile.dart';
+import 'aqli_edge_capability.dart';
 
 export 'aqli_edge_bundle_audit.dart';
 export 'aqli_edge_profile.dart';
+export 'aqli_edge_capability.dart';
 
 class AqliEdgeRuntimeException implements Exception {
   const AqliEdgeRuntimeException(this.message, this.info);
@@ -380,6 +382,10 @@ class AqliEdgeNativeModelPreparationRequest {
 class AqliEdge {
   Future<String?> getPlatformVersion() {
     return AqliEdgePlatform.instance.getPlatformVersion();
+  }
+
+  Future<AqliEdgeCapabilityManifest> getCapabilityManifest() {
+    return AqliEdgePlatform.instance.getCapabilityManifest();
   }
 
   Future<AqliEdgeProfile> getRuntimeProfile() {
