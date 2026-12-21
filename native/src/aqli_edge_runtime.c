@@ -2478,6 +2478,40 @@ static int load_litert_invocation_api(AqliEdgeLiteRtInvocationApi *api,
   return 1;
 }
 
+/* Validate the explicitly configured LiteRT library against the C API
+ * required by the invocation adapter. This checks loading and symbol presence,
+ * not model compatibility or successful inference. */
+int aqli_edge_runtime_check_litert_library(char *out_message,
+                                           size_t message_capacity) {
+  if (out_message == NULL || message_capacity == 0) {
+    set_error("out_message and message_capacity are required");
+    return AQLI_EDGE_ERROR_INVALID_ARGUMENT;
+  }
+  out_message[0] = '\0';
+#if defined(_WIN32)
+  snprintf(out_message, message_capacity,
+           "LiteRT dynamic-library probing is unsupported on Windows");
+  set_error(out_message);
+  return AQLI_EDGE_ERROR_UNSUPPORTED_FEATURE;
+#else
+  {
+    AqliEdgeLiteRtInvocationApi api;
+    char message[512] = "";
+    if (!load_litert_invocation_api(&api, message, sizeof(message))) {
+      snprintf(out_message, message_capacity, "%s",
+               message[0] == '\0' ? "LiteRT C API could not be loaded" : message);
+      set_error(out_message);
+      return AQLI_EDGE_ERROR_BACKEND_NOT_LINKED;
+    }
+    close_litert_invocation_api(&api);
+    snprintf(out_message, message_capacity,
+             "LiteRT library loaded and required invocation symbols are present");
+    set_error(NULL);
+    return AQLI_EDGE_OK;
+  }
+#endif
+}
+
 static void close_litert_compiled_slice(
     const AqliEdgeLiteRtInvocationApi *api,
     AqliEdgeLiteRtCompiledSlice *slice) {
