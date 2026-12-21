@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "lib/**"
-      - "android/**"
+      - "android/**"\n      - "ios/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
       - "pubspec.yaml"
