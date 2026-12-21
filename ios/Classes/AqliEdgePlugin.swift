@@ -160,30 +160,35 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     let delegates = nativeDelegateStatuses()
     let litert = delegates["litert"]
     let onnx = delegates["onnx"]
-    let selected: (id: String, status: (linked: Bool, runnable: Bool)?) = {
-      if litert?.linked == true && litert?.runnable == true {
-        return ("litert", litert)
+    let litertPackaged = hasEmbeddedLiteRtFramework()
+    // ONNX Runtime is not currently embedded by the iOS plugin target.
+    let onnxPackaged = false
+    let selected: (id: String, status: (linked: Bool, runnable: Bool)?, packaged: Bool) = {
+      if litert?.linked == true && litertPackaged && litert?.runnable == true {
+        return ("litert", litert, litertPackaged)
       }
-      if onnx?.linked == true && onnx?.runnable == true {
-        return ("onnx-runtime", onnx)
+      if onnx?.linked == true && onnxPackaged && onnx?.runnable == true {
+        return ("onnx-runtime", onnx, onnxPackaged)
       }
-      if litert != nil { return ("litert", litert) }
-      if onnx != nil { return ("onnx-runtime", onnx) }
-      return ("litert", nil)
+      if litert != nil { return ("litert", litert, litertPackaged) }
+      if onnx != nil { return ("onnx-runtime", onnx, onnxPackaged) }
+      return ("litert", nil, litertPackaged)
     }()
     let linked = selected.status?.linked ?? false
-    let runnable = linked && (selected.status?.runnable ?? false)
+    let packaged = selected.packaged
+    let available = linked && packaged
+    let runnable = available && (selected.status?.runnable ?? false)
     let minimumOsVersion = "13.0"
 
     func backend(
       _ identifier: String,
-      _ status: (linked: Bool, runnable: Bool)?
+      _ status: (linked: Bool, runnable: Bool)?,
+      _ isPackaged: Bool
     ) -> [String: Any] {
-      let isLinked = status?.linked ?? false
       return [
         "id": identifier,
-        "linked": isLinked,
-        "packaged": isLinked,
+        "linked": status?.linked ?? false,
+        "packaged": isPackaged,
         "verified": false,
         "version": NSNull(),
         "accelerators": [String]()
@@ -193,7 +198,7 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     let operation: [String: Any] = [
       "id": "text-generation",
       "declared": true,
-      "available": linked,
+      "available": available,
       "compatible": runnable,
       "runnable": runnable,
       "verified": false,
@@ -203,7 +208,11 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
       "modelIds": [String](),
       "reason": runnable
         ? "Native delegate reports runnable; model-specific readiness is checked per request"
-        : "No runnable LiteRT or ONNX text-generation delegate is reported"
+        : !linked
+          ? "No linked LiteRT or ONNX text-generation delegate is reported"
+          : !packaged
+            ? "Backend delegate is linked but its runtime framework is not embedded in the app bundle"
+            : "Backend is packaged but its delegate is not runnable"
     ]
 
     return [
@@ -225,13 +234,43 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
         ["id": "gguf", "policy": "deferred", "extensions": [".gguf"]]
       ],
       "backends": [
-        backend("litert", litert),
-        backend("litert-lm", nil),
-        backend("onnx-runtime", onnx)
+        backend("litert", litert, litertPackaged),
+        backend("litert-lm", nil, false),
+        backend("onnx-runtime", onnx, onnxPackaged)
       ],
       "operations": [operation],
       "artifacts": [[String: Any]]()
     ]
+  }
+
+  /// Returns true only when an embedded LiteRT framework executable exists
+  /// inside the installed app bundle. Successful delegate linkage alone is
+  /// not sufficient evidence that the backend ships with the application.
+  private static func hasEmbeddedLiteRtFramework() -> Bool {
+    let frameworksURL = Bundle.main.privateFrameworksURL
+      ?? Bundle.main.bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
+    guard let frameworkURLs = try? FileManager.default.contentsOfDirectory(
+      at: frameworksURL,
+      includingPropertiesForKeys: [.isDirectoryKey],
+      options: [.skipsHiddenFiles]
+    ) else {
+      return false
+    }
+
+    return frameworkURLs.contains { frameworkURL in
+      guard frameworkURL.pathExtension == "framework",
+        let frameworkBundle = Bundle(url: frameworkURL),
+        let executable = frameworkBundle.infoDictionary?["CFBundleExecutable"] as? String
+      else {
+        return false
+      }
+      let identity = "\\(frameworkURL.lastPathComponent) \\(executable)".lowercased()
+      guard identity.contains("litert") || identity.contains("lite_rt") else {
+        return false
+      }
+      let executableURL = frameworkURL.appendingPathComponent(executable)
+      return FileManager.default.isReadableFile(atPath: executableURL.path)
+    }
   }
 
   /// Configure the C loader with the executable inside an embedded LiteRT
