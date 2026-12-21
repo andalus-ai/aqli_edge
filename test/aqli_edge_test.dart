@@ -8,7 +8,7 @@ class MockAqliEdgePlatform
     with MockPlatformInterfaceMixin
     implements AqliEdgePlatform {
   MockAqliEdgePlatform({
-    this.nativeInfo = const AqliEdgeNativeRuntimeInfo(
+    this.capabilityManifest,\n    this.nativeInfo = const AqliEdgeNativeRuntimeInfo(
       runtime: 'aqli_edge_native',
       version: '0.1.0',
       host: 'test',
@@ -31,7 +31,7 @@ class MockAqliEdgePlatform
     ],
   });
 
-  final AqliEdgeNativeRuntimeInfo nativeInfo;
+  final AqliEdgeCapabilityManifest? capabilityManifest;\n  final AqliEdgeNativeRuntimeInfo nativeInfo;
   final List<AqliEdgeNativeDelegate> nativeDelegates;
   int probeModelCallCount = 0;
   int adapterDiagnosticsCallCount = 0;
@@ -41,6 +41,12 @@ class MockAqliEdgePlatform
 
   @override
   Future<String?> getPlatformVersion() => Future.value('42');
+
+  @override
+  Future<AqliEdgeCapabilityManifest> getCapabilityManifest() async {
+    return capabilityManifest ??
+        AqliEdgeCapabilityManifest.fromLegacyProfile(await getRuntimeProfile());
+  }
 
   @override
   Future<AqliEdgeProfile> getRuntimeProfile() async {
@@ -131,6 +137,38 @@ void main() {
     AqliEdgePlatform.instance = fakePlatform;
 
     expect(await aqliEdgePlugin.getPlatformVersion(), '42');
+  });
+
+  test('runOperation rejects operations not runnable in native manifest', () async {
+    final fakePlatform = MockAqliEdgePlatform(
+      capabilityManifest: AqliEdgeCapabilityManifest.fromJsonMap({
+        'schemaVersion': 1,
+        'runtime': {'name': 'aqli_edge', 'version': '0.1.0', 'origin': 'test'},
+        'target': {'platform': 'android', 'abis': ['arm64-v8a']},
+        'formats': [
+          {'id': 'litert', 'policy': 'execution-priority', 'extensions': ['.litertlm']},
+        ],
+        'backends': [
+          {'id': 'litert', 'linked': true, 'packaged': true, 'verified': false, 'version': null, 'accelerators': []},
+        ],
+        'operations': [
+          {
+            'id': 'text-generation', 'declared': true, 'available': true,
+            'compatible': false, 'runnable': false, 'verified': false,
+            'offline': false, 'streaming': false, 'backend': 'litert',
+            'modelIds': [], 'reason': 'delegate linked but not runnable',
+          },
+        ],
+        'artifacts': [],
+      }),
+    );
+    AqliEdgePlatform.instance = fakePlatform;
+
+    await expectLater(
+      AqliEdge().runOperation(const AqliEdgeTextRequest(prompt: 'blocked')),
+      throwsA(isA<StateError>().having((error) => error.message, 'message', contains('not runnable'))),
+    );
+    expect(fakePlatform.runTextCallCount, 0);
   });
 
   test('getRuntimeProfile', () async {
