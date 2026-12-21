@@ -18,6 +18,11 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
   private var cachedModelKey: String?
   private var cachedModelHandle: UInt64 = 0
 
+  public override init() {
+    super.init()
+    Self.configureEmbeddedLiteRtFramework()
+  }
+
   public static func register(with registrar: FlutterPluginRegistrar) {
     let channel = FlutterMethodChannel(name: "aqli_edge", binaryMessenger: registrar.messenger())
     let instance = AqliEdgePlugin()
@@ -227,6 +232,44 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
       "operations": [operation],
       "artifacts": [[String: Any]]()
     ]
+  }
+
+  /// Configure the C loader with the executable inside an embedded LiteRT
+  /// framework. Bundle metadata is used instead of guessing a dylib filename.
+  /// The C runtime performs dlopen and validates required LiteRT symbols when
+  /// a model is first opened.
+  private static func configureEmbeddedLiteRtFramework() {
+    let frameworksURL = Bundle.main.privateFrameworksURL
+      ?? Bundle.main.bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
+    guard let frameworkURLs = try? FileManager.default.contentsOfDirectory(
+      at: frameworksURL,
+      includingPropertiesForKeys: [.isDirectoryKey],
+      options: [.skipsHiddenFiles]
+    ) else {
+      return
+    }
+
+    for frameworkURL in frameworkURLs where frameworkURL.pathExtension == "framework" {
+      guard let frameworkBundle = Bundle(url: frameworkURL),
+        let executable = frameworkBundle.infoDictionary?["CFBundleExecutable"] as? String
+      else {
+        continue
+      }
+      let identity = "\(frameworkURL.lastPathComponent) \(executable)".lowercased()
+      guard identity.contains("litert") || identity.contains("lite_rt") else {
+        continue
+      }
+      let executableURL = frameworkURL.appendingPathComponent(executable)
+      guard FileManager.default.isReadableFile(atPath: executableURL.path) else {
+        continue
+      }
+      let status = executableURL.path.withCString {
+        aqli_edge_runtime_set_litert_library_path($0)
+      }
+      if status == AQLI_EDGE_OK {
+        return
+      }
+    }
   }
 
   private static var nativeArchitecture: String {
