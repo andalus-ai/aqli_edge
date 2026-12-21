@@ -31,6 +31,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Verify iOS framework embedding contract
+        run: bash tool/test_ios_framework_embedding.sh
 
   ios-build:
     runs-on: macos-latest
