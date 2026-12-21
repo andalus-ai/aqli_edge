@@ -1,0 +1,1 @@
+/usr/bin/cc -O3 -DNDEBUG -mmacosx-version-min=14.0 -dynamiclib -Wl,-headerpad_max_install_names -L/opt/homebrew/opt/llvm/lib -o libaqli_edge_runtime.dylib -install_name @rpath/libaqli_edge_runtime.dylib CMakeFiles/aqli_edge_runtime.dir/src/aqli_edge_runtime.c.o

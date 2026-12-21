@@ -1,0 +1,10 @@
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/aqli_edge_runtime.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/aqli_edge_runtime_smoke.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/aqli_edge_runtime_tokenizer_test.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/test.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/edit_cache.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/rebuild_cache.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/list_install_components.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/install.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/install/local.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/host/CMakeFiles/install/strip.dir

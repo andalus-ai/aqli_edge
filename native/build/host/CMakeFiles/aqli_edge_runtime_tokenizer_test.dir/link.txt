@@ -1,0 +1,1 @@
+/usr/bin/cc -O3 -DNDEBUG -mmacosx-version-min=14.0 -Wl,-search_paths_first -Wl,-headerpad_max_install_names -L/opt/homebrew/opt/llvm/lib CMakeFiles/aqli_edge_runtime_tokenizer_test.dir/test/aqli_edge_runtime_tokenizer_test.c.o -o aqli_edge_runtime_tokenizer_test

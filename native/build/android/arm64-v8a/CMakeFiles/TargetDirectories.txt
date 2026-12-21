@@ -1,0 +1,3 @@
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/android/arm64-v8a/CMakeFiles/aqli_edge_runtime.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/android/arm64-v8a/CMakeFiles/edit_cache.dir
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/build/android/arm64-v8a/CMakeFiles/rebuild_cache.dir

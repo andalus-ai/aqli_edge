@@ -1,0 +1,3 @@
+aqli_edge_runtime_smoke 122 0.00825891
+aqli_edge_runtime_tokenizer_test 101 0.00495815
+---

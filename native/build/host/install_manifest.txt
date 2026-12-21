@@ -1,0 +1,2 @@
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/dist/lib/libaqli_edge_runtime.dylib
+/Users/bhangun/Workspace/workkayys/Products/Andalus/andalus-platform/mobile/aqli_edge/native/dist/include/aqli_edge_runtime.h

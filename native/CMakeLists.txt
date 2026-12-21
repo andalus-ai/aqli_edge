@@ -1,0 +1,58 @@
+cmake_minimum_required(VERSION 3.10)
+project(aqli_edge_runtime C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+option(AQLI_EDGE_ENABLE_LITERT_RUNTIME "Enable packaged LiteRT runtime diagnostics" OFF)
+option(AQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION "Enable runnable LiteRT text generation adapter" OFF)
+option(AQLI_EDGE_ENABLE_ONNX_RUNTIME "Enable packaged ONNX runtime diagnostics" OFF)
+option(AQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION "Enable runnable ONNX text generation adapter" OFF)
+
+add_library(aqli_edge_runtime SHARED src/aqli_edge_runtime.c)
+
+target_include_directories(aqli_edge_runtime PUBLIC include)
+if(AQLI_EDGE_GENERATED_INCLUDE_DIR)
+    target_include_directories(aqli_edge_runtime PUBLIC ${AQLI_EDGE_GENERATED_INCLUDE_DIR})
+endif()
+
+foreach(feature
+    AQLI_EDGE_ENABLE_LITERT_RUNTIME
+    AQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION
+    AQLI_EDGE_ENABLE_ONNX_RUNTIME
+    AQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION)
+    if(${feature})
+        target_compile_definitions(aqli_edge_runtime PRIVATE ${feature})
+    endif()
+endforeach()
+
+if(UNIX AND NOT APPLE)
+    target_link_libraries(aqli_edge_runtime PRIVATE dl)
+endif()
+
+enable_testing()
+add_executable(aqli_edge_runtime_smoke test/aqli_edge_runtime_smoke.c)
+target_link_libraries(aqli_edge_runtime_smoke PRIVATE aqli_edge_runtime)
+add_test(NAME aqli_edge_runtime_smoke COMMAND aqli_edge_runtime_smoke)
+
+add_executable(aqli_edge_runtime_tokenizer_test test/aqli_edge_runtime_tokenizer_test.c)
+target_include_directories(aqli_edge_runtime_tokenizer_test PRIVATE include)
+if(AQLI_EDGE_GENERATED_INCLUDE_DIR)
+    target_include_directories(aqli_edge_runtime_tokenizer_test PRIVATE ${AQLI_EDGE_GENERATED_INCLUDE_DIR})
+endif()
+foreach(feature
+    AQLI_EDGE_ENABLE_LITERT_RUNTIME
+    AQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION
+    AQLI_EDGE_ENABLE_ONNX_RUNTIME
+    AQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION)
+    if(${feature})
+        target_compile_definitions(aqli_edge_runtime_tokenizer_test PRIVATE ${feature})
+    endif()
+endforeach()
+if(UNIX AND NOT APPLE)
+    target_link_libraries(aqli_edge_runtime_tokenizer_test PRIVATE dl)
+endif()
+add_test(NAME aqli_edge_runtime_tokenizer_test COMMAND aqli_edge_runtime_tokenizer_test)
+
+install(TARGETS aqli_edge_runtime DESTINATION lib)
+install(FILES include/aqli_edge_runtime.h DESTINATION include)
