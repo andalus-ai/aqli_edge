@@ -848,6 +848,11 @@ static const AqliEdgeDelegate onnx_delegate = {
     AQLI_EDGE_ONNX_RUNNABLE, AQLI_EDGE_ONNX_MESSAGE};
 
 static char last_litert_loader_error[512] = "";
+#if !defined(_WIN32)
+#define AQLI_EDGE_LITERT_LIBRARY_PATH_CAPACITY 2048
+static char configured_litert_library_path[AQLI_EDGE_LITERT_LIBRARY_PATH_CAPACITY] = "";
+static atomic_flag configured_litert_library_path_lock = ATOMIC_FLAG_INIT;
+#endif
 
 static void clear_file_snapshot(AqliEdgeFileSnapshot *snapshot) {
   if (snapshot == NULL) {
@@ -1687,7 +1692,20 @@ static void write_litert_loader_message(char *message, size_t message_len) {
 }
 
 static void *open_litert_library(void) {
+  char configured_path[AQLI_EDGE_LITERT_LIBRARY_PATH_CAPACITY];
   last_litert_loader_error[0] = '\0';
+  while (atomic_flag_test_and_set_explicit(
+      &configured_litert_library_path_lock, memory_order_acquire)) {
+  }
+  snprintf(configured_path, sizeof(configured_path), "%s",
+           configured_litert_library_path);
+  atomic_flag_clear_explicit(&configured_litert_library_path_lock,
+                             memory_order_release);
+  if (configured_path[0] != '\0') {
+    /* An explicit bundle path is authoritative: do not silently fall back to
+       another system copy when the packaged runtime cannot be loaded. */
+    return try_open_litert_library_candidate(configured_path);
+  }
 #if defined(__APPLE__)
   void *handle = try_open_litert_library_candidate(
       "@loader_path/libLiteRt.dylib");
@@ -10644,6 +10662,44 @@ const char *aqli_edge_runtime_delegates_json(void) {
 }
 
 const char *aqli_edge_runtime_last_error(void) { return last_error; }
+
+int aqli_edge_runtime_set_litert_library_path(const char *path) {
+#if defined(_WIN32)
+  (void)path;
+  set_error("explicit LiteRT library paths are not supported on Windows");
+  return AQLI_EDGE_ERROR_UNSUPPORTED_FEATURE;
+#else
+  char candidate[AQLI_EDGE_LITERT_LIBRARY_PATH_CAPACITY];
+  struct stat info;
+  size_t length;
+  if (path == NULL || path[0] == '\0') {
+    candidate[0] = '\0';
+  } else {
+    length = strlen(path);
+    if (length >= sizeof(candidate)) {
+      set_error("LiteRT library path exceeds the supported length");
+      return AQLI_EDGE_ERROR_INVALID_ARGUMENT;
+    }
+    if (path[0] != '/') {
+      set_error("LiteRT library path must be absolute");
+      return AQLI_EDGE_ERROR_INVALID_ARGUMENT;
+    }
+    if (stat(path, &info) != 0 || !S_ISREG(info.st_mode) ||
+        access(path, R_OK) != 0) {
+      set_error("LiteRT library path must identify a readable regular file");
+      return AQLI_EDGE_ERROR_INVALID_ARGUMENT;
+    }
+    memcpy(candidate, path, length + 1);
+  }
+  while (atomic_flag_test_and_set_explicit(
+      &configured_litert_library_path_lock, memory_order_acquire)) {
+  }
+  memcpy(configured_litert_library_path, candidate, sizeof(candidate));
+  atomic_flag_clear_explicit(&configured_litert_library_path_lock,
+                             memory_order_release);
+  return AQLI_EDGE_OK;
+#endif
+}
 
 int aqli_edge_runtime_supports_format(const char *format) {
   return csv_contains(AQLI_EDGE_MODEL_FORMATS_CSV, format);
