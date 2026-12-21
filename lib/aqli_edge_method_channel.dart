@@ -47,7 +47,13 @@ class MethodChannelAqliEdge extends AqliEdgePlatform {
         'packages/aqli_edge/assets/aqli_edge_capability.json',
       );
       final decoded = jsonDecode(raw);
-      if (decoded is Map) {\n        final runtime = decoded['runtime'];\n        final origin = runtime is Map ? runtime['origin']?.toString() : null;\n        if (origin != 'unconfigured-package-default') {\n          return AqliEdgeCapabilityManifest.fromJsonMap(decoded);\n        }\n      }
+      if (decoded is Map) {
+        final runtime = decoded['runtime'];
+        final origin = runtime is Map ? runtime['origin']?.toString() : null;
+        if (origin != 'unconfigured-package-default') {
+          return AqliEdgeCapabilityManifest.fromJsonMap(decoded);
+        }
+      }
     } catch (_) {
       // Fall back to legacy metadata without granting execution readiness.
     }
