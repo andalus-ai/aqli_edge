@@ -469,5 +469,8 @@ verified or offline capability evidence.
 The Android manifest deliberately keeps `verified` and `offline` false:
 runtime linkage and delegate readiness do not prove end-to-end model validation
 or airplane-mode operation. Safetensors remains import-only and GGUF remains
-deferred. iOS and other platform-native manifest providers are not yet wired;
-they continue to use the conservative compatibility fallback until implemented.
+deferred. The iOS provider now reports the iOS target architecture and a
+fail-closed manifest. It intentionally reports no linked or packaged execution
+backend and no runnable operation until the iOS LiteRT/ONNX delegates are
+actually integrated and validated. `verified` and `offline` remain false; this
+provider does not infer Core ML/Metal support from the presence of iOS hardware.
