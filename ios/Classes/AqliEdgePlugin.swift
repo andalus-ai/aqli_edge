@@ -195,6 +195,17 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
       ]
     }
 
+    let operationReason: String
+    if runnable {
+      operationReason = "Native delegate reports runnable; model-specific readiness is checked per request"
+    } else if !linked {
+      operationReason = "No linked LiteRT or ONNX text-generation delegate is reported"
+    } else if !packaged {
+      operationReason = "Backend delegate is linked but its runtime framework is not embedded in the app bundle"
+    } else {
+      operationReason = "Backend is packaged but its delegate is not runnable"
+    }
+
     let operation: [String: Any] = [
       "id": "text-generation",
       "declared": true,
@@ -206,13 +217,7 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
       "streaming": false,
       "backend": selected.id,
       "modelIds": [String](),
-      "reason": runnable
-        ? "Native delegate reports runnable; model-specific readiness is checked per request"
-        : !linked
-          ? "No linked LiteRT or ONNX text-generation delegate is reported"
-          : !packaged
-            ? "Backend delegate is linked but its runtime framework is not embedded in the app bundle"
-            : "Backend is packaged but its delegate is not runnable"
+      "reason": operationReason
     ]
 
     return [
@@ -264,7 +269,7 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
       else {
         return false
       }
-      let identity = "\\(frameworkURL.lastPathComponent) \\(executable)".lowercased()
+      let identity = "\(frameworkURL.lastPathComponent) \(executable)".lowercased()
       guard identity.contains("litert") || identity.contains("lite_rt") else {
         return false
       }
