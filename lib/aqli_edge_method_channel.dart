@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'aqli_edge_capability.dart';
 import 'aqli_edge_platform_interface.dart';
 import 'aqli_edge_profile.dart';
-import 'aqli_edge_capability.dart';
 import 'aqli_edge_ffi.dart';
 
 /// An implementation of [AqliEdgePlatform] that uses method channels.
@@ -47,7 +47,7 @@ class MethodChannelAqliEdge extends AqliEdgePlatform {
         'packages/aqli_edge/assets/aqli_edge_capability.json',
       );
       final decoded = jsonDecode(raw);
-      if (decoded is Map) return AqliEdgeCapabilityManifest.fromJsonMap(decoded);
+      if (decoded is Map) {\n        final runtime = decoded['runtime'];\n        final origin = runtime is Map ? runtime['origin']?.toString() : null;\n        if (origin != 'unconfigured-package-default') {\n          return AqliEdgeCapabilityManifest.fromJsonMap(decoded);\n        }\n      }
     } catch (_) {
       // Fall back to legacy metadata without granting execution readiness.
     }
