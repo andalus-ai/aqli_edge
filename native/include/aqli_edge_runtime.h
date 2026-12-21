@@ -35,6 +35,9 @@ AQLI_EDGE_EXPORT const char *aqli_edge_runtime_mobile_features_csv(void);
 AQLI_EDGE_EXPORT const char *aqli_edge_runtime_build_profile(void);
 AQLI_EDGE_EXPORT const char *aqli_edge_runtime_delegates_json(void);
 AQLI_EDGE_EXPORT const char *aqli_edge_runtime_last_error(void);
+/* Set an absolute, readable LiteRT dynamic-library path before model loading.
+ * Pass NULL or an empty string to clear the override. */
+AQLI_EDGE_EXPORT int aqli_edge_runtime_set_litert_library_path(const char *path);
 
 AQLI_EDGE_EXPORT int aqli_edge_runtime_supports_format(const char *format);
 AQLI_EDGE_EXPORT int

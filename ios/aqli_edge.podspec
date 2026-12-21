@@ -21,6 +21,11 @@ mobile-safe LiteRT and ONNX adapter surfaces.
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*', '../native/include/**/*.h', '../native/generated/include/**/*.h'
   s.public_header_files = 'Classes/**/*.h', '../native/include/**/*.h', '../native/generated/include/**/*.h'
+
+  # Optional builder-staged dynamic runtimes. Source-only iOS development
+  # remains installable when no XCFramework artifacts have been supplied.
+  vendored_xcframeworks = Dir.glob(File.join(__dir__, 'Frameworks', '*.xcframework')).sort
+  s.vendored_frameworks = vendored_xcframeworks unless vendored_xcframeworks.empty?
   s.dependency 'Flutter'
   s.platform = :ios, '13.0'
 
