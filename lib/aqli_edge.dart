@@ -1,6 +1,6 @@
+import 'aqli_edge_capability.dart';
 import 'aqli_edge_platform_interface.dart';
 import 'aqli_edge_profile.dart';
-import 'aqli_edge_capability.dart';
 
 export 'aqli_edge_bundle_audit.dart';
 export 'aqli_edge_profile.dart';
