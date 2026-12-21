@@ -431,3 +431,24 @@ and verified are separate states; a declared feature is not proof of executable
 support. LiteRT and ONNX are the default mobile execution priorities,
 Safetensors is import-only pending validated conversion, and GGUF is deferred
 from the initial mobile profile.
+
+## Versioned capability manifest in Dart
+
+The plugin exposes the versioned builder capability contract separately from
+the legacy profile:
+
+```dart
+final aqli = AqliEdge();
+final manifest = await aqli.getCapabilityManifest();
+
+final canGenerate = manifest.canRun('text-generation');
+final generationVerified = manifest.isVerified('text-generation');
+final generationOffline = manifest.isOfflineCapable('text-generation');
+```
+
+The manifest is loaded from the native runtime when supported, then from the
+bundled `assets/aqli_edge_capability.json`, and finally falls back to the
+legacy profile. Legacy feature flags are declarations only: they never imply
+that an operation is available, compatible, runnable, verified, or offline.
+Unsupported schema versions fail closed. The bundled default is deliberately
+non-runnable until a target-specific Aqli builder manifest replaces it.
