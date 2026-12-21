@@ -36,6 +36,8 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
       result(Self.runtimeProfile)
     case "getNativeRuntimeInfo":
       result(Self.nativeRuntimeInfo(host: "ios"))
+    case "getCapabilityManifest":
+      result(Self.capabilityManifest())
     case "getNativeDelegates":
       result(Self.cString(aqli_edge_runtime_delegates_json()))
     case "probeModel":
@@ -146,6 +148,97 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     }
   }
 
+  /// Build the shared v1 manifest from the delegates actually reported by
+  /// the linked C runtime. Linkage is not treated as model verification or
+  /// proof of airplane-mode execution.
+  private static func capabilityManifest() -> [String: Any] {
+    let delegates = nativeDelegateStatuses()
+    let litert = delegates["litert"]
+    let onnx = delegates["onnx"]
+    let selected: (id: String, status: (linked: Bool, runnable: Bool)?) = {
+      if litert?.linked == true && litert?.runnable == true {
+        return ("litert", litert)
+      }
+      if onnx?.linked == true && onnx?.runnable == true {
+        return ("onnx-runtime", onnx)
+      }
+      if litert != nil { return ("litert", litert) }
+      if onnx != nil { return ("onnx-runtime", onnx) }
+      return ("litert", nil)
+    }()
+    let linked = selected.status?.linked ?? false
+    let runnable = linked && (selected.status?.runnable ?? false)
+    let minimumOsVersion = "13.0"
+
+    func backend(
+      _ identifier: String,
+      _ status: (linked: Bool, runnable: Bool)?
+    ) -> [String: Any] {
+      let isLinked = status?.linked ?? false
+      return [
+        "id": identifier,
+        "linked": isLinked,
+        "packaged": isLinked,
+        "verified": false,
+        "version": NSNull(),
+        "accelerators": [String]()
+      ]
+    }
+
+    let operation: [String: Any] = [
+      "id": "text-generation",
+      "declared": true,
+      "available": linked,
+      "compatible": runnable,
+      "runnable": runnable,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": selected.id,
+      "modelIds": [String](),
+      "reason": runnable
+        ? "Native delegate reports runnable; model-specific readiness is checked per request"
+        : "No runnable LiteRT or ONNX text-generation delegate is reported"
+    ]
+
+    return [
+      "schemaVersion": 1,
+      "runtime": [
+        "name": "aqli_edge",
+        "version": cString(aqli_edge_runtime_version()),
+        "origin": "ios-native-runtime"
+      ],
+      "target": [
+        "platform": "ios",
+        "abis": [Self.nativeArchitecture],
+        "minimumOsVersion": minimumOsVersion
+      ],
+      "formats": [
+        ["id": "litert", "policy": "execution-priority", "extensions": [".litertlm", ".litert", ".tflite", ".task"]],
+        ["id": "onnx", "policy": "execution-priority", "extensions": [".onnx"]],
+        ["id": "safetensors", "policy": "import-only", "extensions": [".safetensors"]],
+        ["id": "gguf", "policy": "deferred", "extensions": [".gguf"]]
+      ],
+      "backends": [
+        backend("litert", litert),
+        backend("litert-lm", nil),
+        backend("onnx-runtime", onnx)
+      ],
+      "operations": [operation],
+      "artifacts": [[String: Any]]()
+    ]
+  }
+
+  private static var nativeArchitecture: String {
+    #if arch(arm64)
+    return "arm64"
+    #elseif arch(x86_64)
+    return "x86_64"
+    #else
+    return "unknown"
+    #endif
+  }
+
   private static var runtimeProfile: [String: Any] {
     if let profile = profileFromJson(cString(aqli_edge_runtime_profile_json())) {
       return profile
@@ -227,7 +320,12 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     modelPath: String,
     mode: String
   ) -> Int {
-    nativeModelQueue.sync {
+    guard let delegate = Self.nativeDelegateStatuses()[format],
+      delegate.linked && delegate.runnable
+    else {
+      return AQLI_EDGE_ERROR_DELEGATE_NOT_READY
+    }
+    return nativeModelQueue.sync {
       let cachedHandle = cachedNativeModelHandleUnlocked(format: format, modelPath: modelPath)
       if cachedHandle.status != AQLI_EDGE_OK {
         return cachedHandle.status
@@ -248,7 +346,15 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     outputPath: String?,
     maxGeneratedTokens: Int
   ) -> (status: Int, text: String) {
-    nativeModelQueue.sync {
+    guard let delegate = Self.nativeDelegateStatuses()[format],
+      delegate.linked && delegate.runnable
+    else {
+      return (
+        AQLI_EDGE_ERROR_DELEGATE_NOT_READY,
+        "No runnable native delegate is available for format \(format)"
+      )
+    }
+    return nativeModelQueue.sync {
       let cachedHandle = cachedNativeModelHandleUnlocked(format: format, modelPath: modelPath)
       if cachedHandle.status != AQLI_EDGE_OK {
         return (cachedHandle.status, Self.cString(aqli_edge_runtime_last_error()))

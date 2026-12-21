@@ -56,6 +56,51 @@ void main() {
     expect(manifest.backends.single.available, isTrue);
   });
 
+  test('accepts iOS target metadata without overstating verification', () {
+    final manifestJson = sample(
+      backend: 'litert',
+      backendLinked: false,
+      backendPackaged: false,
+      available: false,
+      compatible: false,
+      runnable: false,
+    );
+    manifestJson['target'] = {
+      'platform': 'ios',
+      'abis': ['arm64'],
+      'minimumOsVersion': '13.0',
+    };
+    manifestJson['backends'] = [
+      {
+        'id': 'litert',
+        'linked': false,
+        'packaged': false,
+        'verified': false,
+        'accelerators': <String>[],
+      },
+      {
+        'id': 'litert-lm',
+        'linked': false,
+        'packaged': false,
+        'verified': false,
+        'accelerators': <String>[],
+      },
+      {
+        'id': 'onnx-runtime',
+        'linked': false,
+        'packaged': false,
+        'verified': false,
+        'accelerators': <String>[],
+      },
+    ];
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(manifestJson);
+    expect(manifest.target['platform'], 'ios');
+    expect(manifest.target['minimumOsVersion'], '13.0');
+    expect(manifest.canRun('text-generation'), isFalse);
+    expect(manifest.isVerified('text-generation'), isFalse);
+    expect(manifest.isOfflineCapable('text-generation'), isFalse);
+  });
+
   test('fails closed unless all execution readiness states are true', () {
     for (final manifest in [
       sample(declared: false),
