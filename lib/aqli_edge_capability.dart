@@ -103,6 +103,7 @@ class AqliEdgeCapabilityManifest {
   final bool isLegacyFallback;
 
   factory AqliEdgeCapabilityManifest.fromJsonMap(Map<dynamic, dynamic> map) {
+    _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts'}, 'manifest');
     final version = map['schemaVersion'];
     if (version != aqliEdgeCapabilitySchemaVersion) {
       throw FormatException(
@@ -121,6 +122,7 @@ class AqliEdgeCapabilityManifest {
     if (!platforms.contains(_requiredString(target, 'platform'))) {
       throw const FormatException('Unsupported target platform');
     }
+    if (!target.containsKey('abis')) throw const FormatException('Missing target.abis');
     _stringList(target['abis'], 'target.abis');
     _allowKeys(runtime, const {'name', 'version', 'origin'}, 'runtime');
     _allowKeys(target, const {'platform', 'abis', 'minimumOsVersion'}, 'target');
@@ -183,6 +185,7 @@ class AqliEdgeCapabilityManifest {
       _allowKeys(artifact, const {'id', 'packaged', 'sha256', 'relativePath'}, 'artifact');
       _requiredString(artifact, 'id');
       _requiredBool(artifact, 'packaged');
+      if (!artifact.containsKey('sha256')) throw const FormatException('Missing artifact sha256');
       final hash = artifact['sha256'];
       if (hash != null &&
           (hash is! String || hash.length != 64 ||
