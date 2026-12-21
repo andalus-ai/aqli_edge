@@ -168,8 +168,7 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     }()
     let linked = selected.status?.linked ?? false
     let runnable = linked && (selected.status?.runnable ?? false)
-    let os = ProcessInfo.processInfo.operatingSystemVersion
-    let minimumOsVersion = "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)"
+    let minimumOsVersion = "13.0"
 
     func backend(
       _ identifier: String,
