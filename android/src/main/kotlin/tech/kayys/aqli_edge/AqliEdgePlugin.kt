@@ -206,7 +206,7 @@ open class AqliEdgePlugin :
         }
         val status = selected.second
         val linked = nativeLoaded && (status?.linked ?: false)
-        val runnable = nativeLoaded && (status?.runnable ?: false)
+        val runnable = linked && (status?.runnable ?: false)
         val operation = mapOf(
             "id" to "text-generation",
             "declared" to nativeLoaded,
