@@ -33,6 +33,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Verify iOS framework embedding contract
+        run: bash tool/test_ios_framework_embedding.sh
       - name: Build and test native C runtime
         run: |
           cmake -S native -B build/native -DAQLI_EDGE_GENERATED_INCLUDE_DIR=native/generated/include
