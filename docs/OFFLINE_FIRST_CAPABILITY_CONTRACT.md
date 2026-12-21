@@ -1,0 +1,107 @@
+# Aqli Edge capability contract
+
+## Purpose
+
+The capability manifest is the generated, versioned source of truth for what a
+specific Aqli Edge build can execute. It separates four concepts that must not
+be conflated:
+
+1. **Model format** — how model artifacts are represented.
+2. **Execution backend** — the native runtime that executes a model.
+3. **Operation** — the task exposed to applications (ASR, TTS, text generation,
+   vision, embeddings, and so on).
+4. **Availability state** — what is actually linked, packaged, compatible,
+   runnable, and verified for one platform/ABI.
+
+The JSON Schema in `assets/aqli_edge_capability.schema.json` defines the
+contract. The Aqli builder is the authority that generates manifests for each
+target. Hand-edited or stale generated manifests must not be treated as proof
+of runtime capability.
+
+## Mobile/edge priorities
+
+| Format / backend | Policy | Notes |
+|---|---|---|
+| LiteRT | Execution priority | Primary mobile/edge model path |
+| ONNX | Execution priority | Additional model coverage |
+| Safetensors | Import-only | Not an inference runtime; require an explicit, validated conversion path before execution |
+| GGUF | Deferred | Excluded from the initial mobile execution profile |
+
+LiteRT-LM is a distinct generative-model execution integration. Do not infer
+LiteRT-LM availability from the presence of a generic LiteRT delegate.
+Likewise, ONNX Runtime linkage does not prove that a particular ONNX model or
+operation is supported.
+
+## Capability states
+
+The generated contract reports these independent booleans:
+
+- `declared`: the build configuration requests the operation.
+- `available`: required backend and model artifacts are present.
+- `compatible`: the selected model, operation, platform, ABI and runtime
+  versions are compatible.
+- `runnable`: the native adapter can execute the operation.
+- `verified`: the operation passed its platform-specific smoke/integration
+  verification.
+- `offline`: the operation can execute without network access.
+
+A capability is considered production-verified only when it is declared,
+available, compatible, runnable and verified. Offline support is an additional
+property and must be tested with network access disabled.
+
+A linked library is not equivalent to a packaged library. A packaged library
+is not equivalent to a runnable operation. A Dart request type is not evidence
+of native implementation.
+
+## Offline-first invariants
+
+- No network access is required after model provisioning.
+- No implicit cloud fallback is allowed.
+- Model downloads/imports are explicit and integrity checked.
+- Model installation is atomic and recoverable after interruption.
+- Audio, images, prompts, transcripts and embeddings remain local unless an
+  application explicitly authorizes transfer.
+- Runtime diagnostics must explain why a requested operation is unavailable.
+- Model manifests include provenance, license, checksums, tokenizer/processor
+  assets, runtime constraints and tested platform/ABI combinations.
+- Device capability checks cover memory, storage, OS, ABI and available
+  accelerators before loading a model.
+
+## Builder responsibilities
+
+The Aqli builder must:
+
+1. Generate a manifest per target platform and ABI.
+2. Derive backend linkage and packaging from inspected build outputs.
+3. Derive operation readiness from registered native adapters and compatible
+   model support, not only from feature-selection flags.
+4. Emit relative artifact paths; never commit host-specific absolute paths.
+5. Fail verification when a required operation is advertised as runnable
+   without its adapter, runtime dependencies or required artifacts.
+6. Preserve legacy `aqli_edge_profile.json` loading during schema migration.
+7. Keep Safetensors import-only and GGUF deferred in the default mobile profile.
+8. Distinguish generic LiteRT from LiteRT-LM.
+
+## Compatibility and migration
+
+The existing `aqli_edge_profile.json` remains a legacy compatibility profile
+for current Dart clients. The new manifest is additive during migration.
+Consumers must tolerate unknown future operation IDs only when the schema
+version is supported, and must fail closed for unsupported schema versions.
+
+Do not change the legacy profile's meaning by silently interpreting its
+`mobileFeatures` list as proof that an operation is runnable. The new
+manifest carries the stronger execution contract.
+
+## Acceptance tests
+
+- Validate generated manifests against the JSON Schema.
+- Verify every advertised backend against target-specific linked and packaged
+  artifacts.
+- Verify every runnable operation against a registered native adapter.
+- Verify model/operation/backend compatibility.
+- Verify Safetensors is not treated as directly executable.
+- Verify GGUF is absent from the default mobile execution profile.
+- Verify host-specific absolute paths are not emitted.
+- Run existing profile parser and native runtime compatibility tests.
+- Run an airplane-mode test for each operation marked `offline: true`.
