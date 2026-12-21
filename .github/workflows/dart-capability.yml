@@ -1,0 +1,30 @@
+name: Dart capability manifest
+
+on:
+  pull_request:
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "assets/aqli_edge_capability.json"
+      - "pubspec.yaml"
+      - ".github/workflows/dart-capability.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "assets/aqli_edge_capability.json"
+      - "pubspec.yaml"
+
+jobs:
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test test/aqli_edge_capability_test.dart
