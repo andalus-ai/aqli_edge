@@ -56,3 +56,9 @@ add_test(NAME aqli_edge_runtime_tokenizer_test COMMAND aqli_edge_runtime_tokeniz
 
 install(TARGETS aqli_edge_runtime DESTINATION lib)
 install(FILES include/aqli_edge_runtime.h DESTINATION include)
+
+if(NOT WIN32)
+    add_executable(aqli_edge_runtime_loader_test test/aqli_edge_runtime_loader_test.c)
+    target_link_libraries(aqli_edge_runtime_loader_test PRIVATE aqli_edge_runtime)
+    add_test(NAME aqli_edge_runtime_loader_test COMMAND aqli_edge_runtime_loader_test)
+endif()
