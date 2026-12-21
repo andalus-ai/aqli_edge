@@ -49,6 +49,8 @@ open class AqliEdgePlugin :
             result.success(runtimeProfile())
         } else if (call.method == "getNativeRuntimeInfo") {
             result.success(nativeRuntimeInfo())
+        } else if (call.method == "getCapabilityManifest") {
+            result.success(nativeCapabilityManifest())
         } else if (call.method == "getNativeDelegates") {
             if (!nativeLoaded) {
                 result.success("[]")
@@ -172,6 +174,75 @@ open class AqliEdgePlugin :
                 mapOf("format" to format, "modelPath" to modelPath, "mode" to mode)
             )
         }
+    }
+
+
+    /**
+     * Reports capabilities backed by the currently loaded native runtime.
+     * Library linkage does not prove operation verification or offline behavior.
+     */
+    private fun nativeCapabilityManifest(): Map<String, Any?> {
+        val delegates = nativeDelegateStatuses()
+        fun backend(id: String, status: DelegateRuntimeStatus?): Map<String, Any?> {
+            val linked = nativeLoaded && (status?.linked ?: false)
+            return mapOf(
+                "id" to id,
+                "linked" to linked,
+                "packaged" to linked,
+                "verified" to false,
+                "version" to null,
+                "accelerators" to emptyList<String>()
+            )
+        }
+
+        val litert = delegates["litert"]
+        val onnx = delegates["onnx"]
+        val selected = when {
+            nativeLoaded && litert?.runnable == true -> "litert" to litert
+            nativeLoaded && onnx?.runnable == true -> "onnx-runtime" to onnx
+            litert != null -> "litert" to litert
+            onnx != null -> "onnx-runtime" to onnx
+            else -> "litert" to null
+        }
+        val status = selected.second
+        val linked = nativeLoaded && (status?.linked ?: false)
+        val runnable = linked && (status?.runnable ?: false)
+        val operation = mapOf(
+            "id" to "text-generation",
+            "declared" to nativeLoaded,
+            "available" to linked,
+            "compatible" to runnable,
+            "runnable" to runnable,
+            "verified" to false,
+            "offline" to false,
+            "streaming" to false,
+            "backend" to selected.first,
+            "modelIds" to emptyList<String>(),
+            "reason" to if (runnable) {
+                "Native delegate reports runnable; model-specific readiness is checked per request"
+            } else if (!nativeLoaded) {
+                nativeLoadError ?: "Native runtime is not loaded"
+            } else {
+                "No runnable LiteRT or ONNX text-generation delegate is reported"
+            }
+        )
+        val version = if (nativeLoaded) {
+            runCatching { nativeRuntimeVersion() }.getOrDefault("0.0.0")
+        } else "0.0.0"
+        return mapOf(
+            "schemaVersion" to 1,
+            "runtime" to mapOf("name" to "aqli_edge", "version" to version, "origin" to "android-native-runtime"),
+            "target" to mapOf("platform" to "android", "abis" to android.os.Build.SUPPORTED_ABIS.toList()),
+            "formats" to listOf(
+                mapOf("id" to "litert", "policy" to "execution-priority", "extensions" to listOf(".litertlm", ".litert", ".tflite", ".task")),
+                mapOf("id" to "onnx", "policy" to "execution-priority", "extensions" to listOf(".onnx")),
+                mapOf("id" to "safetensors", "policy" to "import-only", "extensions" to listOf(".safetensors")),
+                mapOf("id" to "gguf", "policy" to "deferred", "extensions" to listOf(".gguf"))
+            ),
+            "backends" to listOf(backend("litert", litert), backend("litert-lm", null), backend("onnx-runtime", onnx)),
+            "operations" to listOf(operation),
+            "artifacts" to emptyList<Map<String, Any?>>()
+        )
     }
 
     private fun runtimeProfile(): Map<String, Any>? {
@@ -305,6 +376,14 @@ open class AqliEdgePlugin :
             result.error(
                 "AQLI_EDGE_NATIVE_UNAVAILABLE",
                 "aqli_edge Android native runtime is not loaded",
+                mapOf("format" to format, "modelPath" to modelPath, "mode" to mode)
+            )
+            return
+        }
+        if (nativeDelegateStatuses()[format]?.runnable != true) {
+            result.error(
+                "AQLI_EDGE_OPERATION_NOT_RUNNABLE",
+                "No runnable native delegate is available for format $format",
                 mapOf("format" to format, "modelPath" to modelPath, "mode" to mode)
             )
             return

@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "lib/**"
+      - "android/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
       - "pubspec.yaml"
@@ -27,4 +28,4 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter test test/aqli_edge_capability_test.dart
+      - run: flutter test
