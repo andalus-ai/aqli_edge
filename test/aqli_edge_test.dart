@@ -8,7 +8,8 @@ class MockAqliEdgePlatform
     with MockPlatformInterfaceMixin
     implements AqliEdgePlatform {
   MockAqliEdgePlatform({
-    this.capabilityManifest,\n    this.nativeInfo = const AqliEdgeNativeRuntimeInfo(
+    this.capabilityManifest,
+    this.nativeInfo = const AqliEdgeNativeRuntimeInfo(
       runtime: 'aqli_edge_native',
       version: '0.1.0',
       host: 'test',
@@ -31,7 +32,8 @@ class MockAqliEdgePlatform
     ],
   });
 
-  final AqliEdgeCapabilityManifest? capabilityManifest;\n  final AqliEdgeNativeRuntimeInfo nativeInfo;
+  final AqliEdgeCapabilityManifest? capabilityManifest;
+  final AqliEdgeNativeRuntimeInfo nativeInfo;
   final List<AqliEdgeNativeDelegate> nativeDelegates;
   int probeModelCallCount = 0;
   int adapterDiagnosticsCallCount = 0;
@@ -260,7 +262,8 @@ void main() {
         prompt: 'Describe it',
         inputPath: '/tmp/frame.png',
       ),
-      'image: /tmp/frame.png\nprompt: Describe it',
+      'image: /tmp/frame.png
+prompt: Describe it',
     );
     expect(
       nativeOperationPrompt(
@@ -287,7 +290,8 @@ void main() {
     expect(request.toMap()['inputPath'], '/tmp/frame.png');
     expect(
       request.toMap()['prompt'],
-      'image: /tmp/frame.png\nprompt: Classify this',
+      'image: /tmp/frame.png
+prompt: Classify this',
     );
   });
 
@@ -2422,8 +2426,10 @@ void main() {
       r'requestedGeneratedTokens=6, generationStopTokens=106,1, '
       r'generationStopSource=generation-config+tokenizer-vocab, '
       r'generatedTokens=236881,38475,106,107, '
-      r'generatedTokenTexts=236881=?,38475=▁Hungary,106=<turn|>,107=\n, '
-      r'generatedTextPreview=? Hungary\n, generatedTextStatus=text, '
+      r'generatedTokenTexts=236881=?,38475=▁Hungary,106=<turn|>,107=
+, '
+      r'generatedTextPreview=? Hungary
+, generatedTextStatus=text, '
       r'generatedStopped=true, '
       r'generatedStopToken=106, generatedStopTokenText=<turn|>, '
       r'nextGreedyToken=1018, '
@@ -2577,12 +2583,14 @@ void main() {
       '?',
       '▁Hungary',
       '<turn|>',
-      '\n',
+      '
+',
     ]);
     expect(result.generatedStopped, isTrue);
     expect(result.generatedStopTokenId, 106);
     expect(result.generatedStopTokenText, '<turn|>');
-    expect(result.generatedTextPreview, '? Hungary\n');
+    expect(result.generatedTextPreview, '? Hungary
+');
     expect(result.generatedTextStatus, 'text');
     expect(result.hasGeneratedTextPreview, isTrue);
     expect(result.displayText, '? Hungary');
