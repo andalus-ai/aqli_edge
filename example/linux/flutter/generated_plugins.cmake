@@ -3,9 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  aqli_edge
   audioplayers_linux
   file_selector_linux
-  aqli_edge
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

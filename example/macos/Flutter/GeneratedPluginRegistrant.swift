@@ -5,12 +5,12 @@
 import FlutterMacOS
 import Foundation
 
+import aqli_edge
 import audioplayers_darwin
 import file_selector_macos
-import aqli_edge
 
 func RegisterGeneratedPlugins(registry: FlutterPluginRegistry) {
+  AqliEdgePlugin.register(with: registry.registrar(forPlugin: "AqliEdgePlugin"))
   AudioplayersDarwinPlugin.register(with: registry.registrar(forPlugin: "AudioplayersDarwinPlugin"))
   FileSelectorPlugin.register(with: registry.registrar(forPlugin: "FileSelectorPlugin"))
-  AqliEdgePlugin.register(with: registry.registrar(forPlugin: "AqliEdgePlugin"))
 }

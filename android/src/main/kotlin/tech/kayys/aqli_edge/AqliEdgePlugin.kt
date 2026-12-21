@@ -8,7 +8,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** AqliEdgePlugin */
+/** Flutter bridge for the Aqli Edge runtime. */
 open class AqliEdgePlugin :
     FlutterPlugin,
     MethodCallHandler {
