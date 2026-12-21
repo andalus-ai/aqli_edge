@@ -185,7 +185,12 @@ class AqliEdgeCapabilityManifest {
       _requiredBool(artifact, 'packaged');
       final hash = artifact['sha256'];
       if (hash != null &&
-          (hash is! String || !RegExp(r'^[a-fA-F0-9]{64}
+          (hash is! String ||
+              !RegExp(r'^[a-fA-F0-9]{64}\\$').hasMatch(hash))) {
+        throw const FormatException('Invalid artifact sha256');
+      }
+      _optionalString(artifact['relativePath']);
+    }
 
     final backendById = {for (final backend in backends) backend.id: backend};
     for (final operation in operations) {
