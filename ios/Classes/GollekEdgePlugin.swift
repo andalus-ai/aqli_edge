@@ -321,7 +321,12 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     modelPath: String,
     mode: String
   ) -> Int {
-    nativeModelQueue.sync {
+    guard let delegate = Self.nativeDelegateStatuses()[format],
+      delegate.linked && delegate.runnable
+    else {
+      return AQLI_EDGE_ERROR_DELEGATE_NOT_READY
+    }
+    return nativeModelQueue.sync {
       let cachedHandle = cachedNativeModelHandleUnlocked(format: format, modelPath: modelPath)
       if cachedHandle.status != AQLI_EDGE_OK {
         return cachedHandle.status
@@ -342,7 +347,15 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     outputPath: String?,
     maxGeneratedTokens: Int
   ) -> (status: Int, text: String) {
-    nativeModelQueue.sync {
+    guard let delegate = Self.nativeDelegateStatuses()[format],
+      delegate.linked && delegate.runnable
+    else {
+      return (
+        AQLI_EDGE_ERROR_DELEGATE_NOT_READY,
+        "No runnable native delegate is available for format \(format)"
+      )
+    }
+    return nativeModelQueue.sync {
       let cachedHandle = cachedNativeModelHandleUnlocked(format: format, modelPath: modelPath)
       if cachedHandle.status != AQLI_EDGE_OK {
         return (cachedHandle.status, Self.cString(aqli_edge_runtime_last_error()))
