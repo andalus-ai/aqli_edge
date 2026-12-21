@@ -50,6 +50,7 @@ flutter:
   assets:
     - assets/aqli_edge_profile.json
     - assets/aqli_edge_build.json
+    - assets/aqli_edge_capability.json
   # To add assets to your plugin package, add an assets section, like this:
   #
   # For details regarding assets in packages, see

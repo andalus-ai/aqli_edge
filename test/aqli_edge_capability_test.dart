@@ -1,0 +1,198 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:aqli_edge/aqli_edge_capability.dart';
+import 'package:aqli_edge/aqli_edge_profile.dart';
+
+Map<String, Object?> sample({
+  int version = 1,
+  bool declared = true,
+  bool available = true,
+  bool compatible = true,
+  bool runnable = true,
+  bool verified = false,
+  bool offline = false,
+  bool streaming = false,
+  bool backendLinked = true,
+  bool backendPackaged = true,
+  String? backend = 'litert-lm',
+}) =>
+    {
+      'schemaVersion': version,
+      'runtime': {'name': 'aqli_edge', 'version': '1', 'origin': 'builder'},
+      'target': {'platform': 'android', 'abis': ['arm64-v8a']},
+      'formats': [
+        {'id': 'litert', 'policy': 'execution-priority'},
+      ],
+      'backends': [
+        {
+          'id': 'litert-lm',
+          'linked': backendLinked,
+          'packaged': backendPackaged,
+          'verified': false,
+        },
+      ],
+      'operations': [
+        {
+          'id': 'text-generation',
+          'declared': declared,
+          'available': available,
+          'compatible': compatible,
+          'runnable': runnable,
+          'verified': verified,
+          'offline': offline,
+          'streaming': streaming,
+          'backend': backend,
+        },
+      ],
+      'artifacts': [],
+    };
+
+void main() {
+  test('parses readiness without conflating runnable, verified and offline',
+      () {
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(sample());
+    expect(manifest.canRun('text-generation'), isTrue);
+    expect(manifest.isVerified('text-generation'), isFalse);
+    expect(manifest.isOfflineCapable('text-generation'), isFalse);
+    expect(manifest.backends.single.available, isTrue);
+  });
+
+  test('fails closed unless all execution readiness states are true', () {
+    for (final manifest in [
+      sample(declared: false),
+      sample(available: false),
+      sample(compatible: false),
+      sample(runnable: false),
+    ]) {
+      expect(
+        AqliEdgeCapabilityManifest.fromJsonMap(manifest)
+            .canRun('text-generation'),
+        isFalse,
+      );
+    }
+  });
+
+  test('rejects unsupported schema versions', () {
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 2)),
+      throwsFormatException,
+    );
+  });
+
+  test('unknown operation identifiers are unavailable', () {
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(sample());
+    expect(manifest.canRun('future-operation'), isFalse);
+    expect(manifest.operation('future-operation'), isNull);
+  });
+
+  test('legacy feature flags never imply native execution readiness', () {
+    final manifest = AqliEdgeCapabilityManifest.fromLegacyProfile(
+      const AqliEdgeProfile(features: {AqliEdgeFeature.speechToText}),
+    );
+    expect(manifest.isLegacyFallback, isTrue);
+    expect(manifest.operation('speech-to-text')?.declared, isTrue);
+    expect(manifest.canRun('speech-to-text'), isFalse);
+  });
+
+  test('offline capability requires a runnable operation', () {
+    final invalid = sample(runnable: false, offline: true);
+    invalid['operations'] = [
+      {
+        ...((invalid['operations'] as List).single as Map),
+        'offline': true,
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(invalid),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects runnable operations without a backend', () {
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(backend: null)),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects runnable operations when backend is not packaged', () {
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(
+        sample(backendPackaged: false),
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects references to unknown backends', () {
+    final invalid = sample();
+    invalid['operations'] = [
+      {
+        ...((invalid['operations'] as List).single as Map),
+        'backend': 'missing-backend',
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(invalid),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects duplicate operation identifiers', () {
+    final invalid = sample();
+    invalid['operations'] = [
+      ...(invalid['operations'] as List),
+      ...((invalid['operations'] as List).toList()),
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(invalid),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects verified state unless operation is runnable', () {
+    final invalid = sample(runnable: false, verified: true);
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(invalid),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects malformed boolean and list fields', () {
+    final invalidBoolean = sample();
+    invalidBoolean['operations'] = [
+      {
+        ...((invalidBoolean['operations'] as List).single as Map),
+        'runnable': 'true',
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(invalidBoolean),
+      throwsFormatException,
+    );
+
+    final invalidList = sample();
+    invalidList['backends'] = [
+      {
+        ...((invalidList['backends'] as List).single as Map),
+        'accelerators': 'gpu',
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(invalidList),
+      throwsFormatException,
+    );
+  });
+
+  test('allows a declared but unavailable operation without backend evidence',
+      () {
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(
+      sample(
+        available: false,
+        compatible: false,
+        runnable: false,
+        backend: null,
+      ),
+    );
+    expect(manifest.canRun('text-generation'), isFalse);
+  });
+}

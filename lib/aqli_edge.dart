@@ -1,8 +1,10 @@
+import 'aqli_edge_capability.dart';
 import 'aqli_edge_platform_interface.dart';
 import 'aqli_edge_profile.dart';
 
 export 'aqli_edge_bundle_audit.dart';
 export 'aqli_edge_profile.dart';
+export 'aqli_edge_capability.dart';
 
 class AqliEdgeRuntimeException implements Exception {
   const AqliEdgeRuntimeException(this.message, this.info);
@@ -380,6 +382,10 @@ class AqliEdgeNativeModelPreparationRequest {
 class AqliEdge {
   Future<String?> getPlatformVersion() {
     return AqliEdgePlatform.instance.getPlatformVersion();
+  }
+
+  Future<AqliEdgeCapabilityManifest> getCapabilityManifest() {
+    return AqliEdgePlatform.instance.getCapabilityManifest();
   }
 
   Future<AqliEdgeProfile> getRuntimeProfile() {
@@ -763,16 +769,47 @@ class AqliEdge {
     return releaseModelCache();
   }
 
-  Future<String> runText(AqliEdgeOperationRequest request) {
+  Future<void> _ensureOperationRunnable(AqliEdgeOperationRequest request) async {
+    final manifest = await getCapabilityManifest();
+    // Preserve older native binaries that do not expose the versioned contract.
+    if (manifest.isLegacyFallback) return;
+    final mode = request.mode.trim().toLowerCase();
+    final operationId = switch (mode) {
+      'text' || 'nlp' => 'text-generation',
+      'function-calling' || 'function_calling' => 'function-calling',
+      'stt' || 'speech-to-text' || 'whisper' => 'speech-to-text',
+      'tts' || 'text-to-speech' => 'text-to-speech',
+      'streaming-asr' => 'streaming-asr',
+      'streaming-tts' => 'streaming-tts',
+      'vad' => 'vad',
+      'vision' => 'vision',
+      'embeddings' || 'embedding' => 'embeddings',
+      'image-segmentation' => 'image-segmentation',
+      'multimodal' || 'video-segmentation' => 'multimodal',
+      _ => mode,
+    };
+    if (!manifest.canRun(operationId)) {
+      final capability = manifest.operation(operationId);
+      throw StateError(
+        capability?.reason ??
+            'Aqli Edge operation "$operationId" is not runnable for this target',
+      );
+    }
+  }
+
+  Future<String> runText(AqliEdgeOperationRequest request) async {
+    await _ensureOperationRunnable(request);
     return AqliEdgePlatform.instance.runText(request);
   }
 
-  Future<String> runOperation(AqliEdgeOperationRequest request) {
+  Future<String> runOperation(AqliEdgeOperationRequest request) async {
+    await _ensureOperationRunnable(request);
     return AqliEdgePlatform.instance.runOperation(request);
   }
 
-  Stream<String> streamOperation(AqliEdgeOperationRequest request) {
-    return AqliEdgePlatform.instance.runOperationStream(request);
+  Stream<String> streamOperation(AqliEdgeOperationRequest request) async* {
+    await _ensureOperationRunnable(request);
+    yield* AqliEdgePlatform.instance.runOperationStream(request);
   }
 
   Stream<String> streamOperationOnNativeEdge(
@@ -781,6 +818,7 @@ class AqliEdge {
     AqliEdgeModelProbe? probe,
     bool inspectModel = true,
   }) async* {
+    await _ensureOperationRunnable(request);
     if (readiness != null) {
       await readiness.ensureReady(
         request,

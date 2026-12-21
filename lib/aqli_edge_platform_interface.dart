@@ -1,5 +1,6 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
+import 'aqli_edge_capability.dart';
 import 'aqli_edge_method_channel.dart';
 import 'aqli_edge_profile.dart';
 
@@ -26,6 +27,10 @@ abstract class AqliEdgePlatform extends PlatformInterface {
 
   Future<String?> getPlatformVersion() {
     throw UnimplementedError('platformVersion() has not been implemented.');
+  }
+
+  Future<AqliEdgeCapabilityManifest> getCapabilityManifest() {
+    throw UnimplementedError('capabilityManifest() has not been implemented.');
   }
 
   Future<AqliEdgeProfile> getRuntimeProfile() {

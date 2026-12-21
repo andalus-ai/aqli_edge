@@ -20,6 +20,39 @@ void main() {
           switch (methodCall.method) {
             case 'getPlatformVersion':
               return '42';
+            case 'getCapabilityManifest':
+              return {
+                'schemaVersion': 1,
+                'runtime': {
+                  'name': 'aqli_edge',
+                  'version': '0.1.0',
+                  'origin': 'android-native-runtime',
+                },
+                'target': {
+                  'platform': 'android',
+                  'abis': ['arm64-v8a'],
+                },
+                'formats': [
+                  {'id': 'litert', 'policy': 'execution-priority', 'extensions': ['.litertlm']},
+                  {'id': 'onnx', 'policy': 'execution-priority', 'extensions': ['.onnx']},
+                  {'id': 'safetensors', 'policy': 'import-only', 'extensions': ['.safetensors']},
+                  {'id': 'gguf', 'policy': 'deferred', 'extensions': ['.gguf']},
+                ],
+                'backends': [
+                  {'id': 'litert', 'linked': true, 'packaged': true, 'verified': false, 'version': null, 'accelerators': []},
+                  {'id': 'litert-lm', 'linked': false, 'packaged': false, 'verified': false, 'version': null, 'accelerators': []},
+                  {'id': 'onnx-runtime', 'linked': false, 'packaged': false, 'verified': false, 'version': null, 'accelerators': []},
+                ],
+                'operations': [
+                  {
+                    'id': 'text-generation', 'declared': true, 'available': true,
+                    'compatible': false, 'runnable': false, 'verified': false,
+                    'offline': false, 'streaming': false, 'backend': 'litert',
+                    'modelIds': [], 'reason': 'delegate linked but not runnable',
+                  },
+                ],
+                'artifacts': [],
+              };
             case 'getRuntimeProfile':
               return {
                 'runtimeTarget': 'mobile',
@@ -290,6 +323,18 @@ void main() {
 
   test('getPlatformVersion', () async {
     expect(await platform.getPlatformVersion(), '42');
+  });
+
+  test('getCapabilityManifest reads the native target manifest', () async {
+    final manifest = await platform.getCapabilityManifest();
+
+    expect(manifest.runtime['origin'], 'android-native-runtime');
+    expect(manifest.target['platform'], 'android');
+    expect(manifest.target['abis'], ['arm64-v8a']);
+    expect(manifest.backends.singleWhere((item) => item.id == 'litert').available, isTrue);
+    expect(manifest.canRun('text-generation'), isFalse);
+    expect(manifest.isVerified('text-generation'), isFalse);
+    expect(manifest.isOfflineCapable('text-generation'), isFalse);
   });
 
   test('getRuntimeProfile', () async {
