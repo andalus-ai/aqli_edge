@@ -6,6 +6,7 @@ on:
       - "lib/**"
       - "android/**"
       - "ios/**"
+      - "native/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
       - "pubspec.yaml"
@@ -15,6 +16,7 @@ on:
     paths:
       - "lib/**"
       - "ios/**"
+      - "native/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
       - "pubspec.yaml"
@@ -31,6 +33,11 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Build and test native C runtime
+        run: |
+          cmake -S native -B build/native
+          cmake --build build/native --parallel
+          ctest --test-dir build/native --output-on-failure
 
   ios-build:
     runs-on: macos-latest
