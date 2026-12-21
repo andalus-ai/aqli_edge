@@ -1,8 +1,8 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
+import 'aqli_edge_capability.dart';
 import 'aqli_edge_method_channel.dart';
 import 'aqli_edge_profile.dart';
-import 'aqli_edge_capability.dart';
 
 abstract class AqliEdgePlatform extends PlatformInterface {
   /// Constructs a AqliEdgePlatform.
