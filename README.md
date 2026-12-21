@@ -470,7 +470,7 @@ The Android and iOS manifests are built from the shared native C
 runtime's delegate report. A backend is linked/packaged only when the runtime
 reports it, and text generation is runnable only when the matching delegate
 also reports runnable. The iOS plugin reuses the existing
-`GollekEdgePlugin.swift` bridge (there is one Flutter plugin class per target),
+`AqliEdgePlugin.swift` bridge (there is one Flutter plugin class per target),
 including its model probe, warm/cache, and native operation paths. Those
 inference paths now reject formats without a runnable native delegate.
 `verified` and `offline` remain false until end-to-end model and airplane-mode
