@@ -452,3 +452,22 @@ legacy profile. Legacy feature flags are declarations only: they never imply
 that an operation is available, compatible, runnable, verified, or offline.
 Unsupported schema versions fail closed. The bundled default is deliberately
 non-runnable until a target-specific Aqli builder manifest replaces it.
+
+## Versioned capability contract and invocation gating
+
+The Dart facade exposes `getCapabilityManifest()`. Android now returns a
+versioned manifest built from the loaded native runtime and its reported
+LiteRT/ONNX delegates. Its target includes the device ABIs. A native delegate
+must report runnable before text-generation is advertised as runnable.
+
+Execution through `runText`, `runOperation`, and the stream APIs is gated by
+the manifest when the platform implements the versioned contract. Older native
+binaries that do not implement `getCapabilityManifest` retain the legacy
+compatibility path, but their legacy feature flags are never represented as
+verified or offline capability evidence.
+
+The Android manifest deliberately keeps `verified` and `offline` false:
+runtime linkage and delegate readiness do not prove end-to-end model validation
+or airplane-mode operation. Safetensors remains import-only and GGUF remains
+deferred. iOS and other platform-native manifest providers are not yet wired;
+they continue to use the conservative compatibility fallback until implemented.
