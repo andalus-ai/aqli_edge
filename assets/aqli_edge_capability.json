@@ -1,0 +1,217 @@
+{
+  "schemaVersion": 1,
+  "runtime": {
+    "name": "aqli_edge",
+    "version": "0.0.1",
+    "origin": "unconfigured-package-default"
+  },
+  "target": {
+    "platform": "host",
+    "abis": []
+  },
+  "formats": [
+    {
+      "id": "litert",
+      "policy": "execution-priority",
+      "extensions": [
+        ".litertlm",
+        ".litert",
+        ".tflite",
+        ".task"
+      ]
+    },
+    {
+      "id": "onnx",
+      "policy": "execution-priority",
+      "extensions": [
+        ".onnx"
+      ]
+    },
+    {
+      "id": "safetensors",
+      "policy": "import-only",
+      "extensions": [
+        ".safetensors"
+      ]
+    },
+    {
+      "id": "gguf",
+      "policy": "deferred",
+      "extensions": [
+        ".gguf"
+      ]
+    }
+  ],
+  "backends": [
+    {
+      "id": "litert",
+      "linked": false,
+      "packaged": false,
+      "verified": false,
+      "version": null,
+      "accelerators": []
+    },
+    {
+      "id": "litert-lm",
+      "linked": false,
+      "packaged": false,
+      "verified": false,
+      "version": null,
+      "accelerators": []
+    },
+    {
+      "id": "onnx-runtime",
+      "linked": false,
+      "packaged": false,
+      "verified": false,
+      "version": null,
+      "accelerators": []
+    }
+  ],
+  "operations": [
+    {
+      "id": "text-generation",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "function-calling",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "speech-to-text",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "text-to-speech",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "streaming-asr",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "streaming-tts",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "vad",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "vision",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "embeddings",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "image-segmentation",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    },
+    {
+      "id": "multimodal",
+      "declared": false,
+      "available": false,
+      "compatible": false,
+      "runnable": false,
+      "verified": false,
+      "offline": false,
+      "streaming": false,
+      "backend": null,
+      "modelIds": [],
+      "reason": "No target-specific builder manifest has been generated"
+    }
+  ],
+  "artifacts": []
+}
