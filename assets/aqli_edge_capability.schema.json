@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/andalus-ai/aqli_edge/blob/main/assets/aqli_edge_capability.schema.json",
+  "title": "Aqli Edge Capability Manifest",
+  "description": "Versioned, generated declaration of model formats, execution backends, operations and verified platform availability. A declaration alone never implies an operation is runnable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runtime", "target", "formats", "backends", "operations"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "origin"],
+      "properties": {
+        "name": { "const": "aqli_edge" },
+        "version": { "type": "string", "minLength": 1 },
+        "origin": { "type": "string", "minLength": 1 }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "abis"],
+      "properties": {
+        "platform": { "enum": ["android", "ios", "macos", "windows", "linux", "web", "host"] },
+        "abis": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
+        "minimumOsVersion": { "type": ["string", "null"] }
+      }
+    },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "policy"],
+        "properties": {
+          "id": { "enum": ["litert", "onnx", "safetensors", "gguf"] },
+          "policy": { "enum": ["execution-priority", "import-only", "deferred"] },
+          "extensions": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "backends": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "linked", "packaged", "verified"],
+        "properties": {
+          "id": { "enum": ["litert", "litert-lm", "onnx-runtime"] },
+          "linked": { "type": "boolean" },
+          "packaged": { "type": "boolean" },
+          "verified": { "type": "boolean" },
+          "version": { "type": ["string", "null"] },
+          "accelerators": { "type": "array", "items": { "enum": ["cpu", "gpu", "npu", "nnapi", "coreml", "metal", "xnnpack"] } }
+        }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "declared", "available", "compatible", "runnable", "verified", "offline"],
+        "properties": {
+          "id": { "enum": ["text-generation", "function-calling", "speech-to-text", "text-to-speech", "streaming-asr", "streaming-tts", "vad", "vision", "embeddings", "image-segmentation", "multimodal"] },
+          "declared": { "type": "boolean" },
+          "available": { "type": "boolean" },
+          "compatible": { "type": "boolean" },
+          "runnable": { "type": "boolean" },
+          "verified": { "type": "boolean" },
+          "offline": { "type": "boolean" },
+          "streaming": { "type": "boolean" },
+          "backend": { "type": ["string", "null"] },
+          "modelIds": { "type": "array", "items": { "type": "string" } },
+          "reason": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "packaged", "sha256"],
+        "properties": {
+          "id": { "type": "string" },
+          "packaged": { "type": "boolean" },
+          "sha256": { "type": ["string", "null"], "pattern": "^[a-fA-F0-9]{64}$" },
+          "relativePath": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}
