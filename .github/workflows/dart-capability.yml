@@ -35,7 +35,7 @@ jobs:
       - run: flutter test
       - name: Build and test native C runtime
         run: |
-          cmake -S native -B build/native
+          cmake -S native -B build/native -DAQLI_EDGE_GENERATED_INCLUDE_DIR=native/generated/include
           cmake --build build/native --parallel
           ctest --test-dir build/native --output-on-failure
 
