@@ -154,7 +154,7 @@ class AqliEdgeCapabilityManifest {
     _requireUniqueIds(operations, 'operations');
     for (final format in formats) {
       _allowKeys(format, const {'id', 'policy', 'extensions'}, 'format');
-      _requireOneOf(format, 'id', const {'litert', 'onnx', 'safetensors', 'gguf'});
+      _requireOneOf(format, 'id', const {'litert', 'onnx'});
       _requireOneOf(format, 'policy', const {'execution-priority', 'import-only', 'deferred'});
       _stringList(format['extensions'], 'format.extensions');
     }
@@ -198,17 +198,11 @@ class AqliEdgeCapabilityManifest {
       _requiredString(model, 'family');
       _requireOneOf(model, 'format', const {'litert', 'onnx', 'safetensors', 'gguf'});
       final modelRuntime = _requiredString(model, 'runtime');
-      const modelRuntimes = {'litert', 'litert-lm', 'onnx-runtime', 'import-only'};
+      const modelRuntimes = {'litert', 'litert-lm', 'onnx-runtime'};
       if (!modelRuntimes.contains(modelRuntime)) {
         throw FormatException('Unsupported model runtime: $modelRuntime');
       }
       final modelFormat = _requiredString(model, 'format');
-      if (modelFormat == 'safetensors' && modelRuntime != 'import-only') {
-        throw const FormatException('Safetensors model requirements must use import-only runtime');
-      }
-      if (modelFormat == 'gguf' && modelRuntime != 'import-only') {
-        throw const FormatException('GGUF is deferred and cannot declare a mobile execution runtime');
-      }
       final modelOperations = _stringList(model['operations'], 'model.operations');
       for (final operationId in modelOperations) {
         if (!operationIds.contains(operationId)) {
