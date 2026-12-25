@@ -197,8 +197,24 @@ class AqliEdgeCapabilityManifest {
       _requiredString(model, 'id');
       _requiredString(model, 'family');
       _requireOneOf(model, 'format', const {'litert', 'onnx', 'safetensors', 'gguf'});
-      _requiredString(model, 'runtime');
-      _stringList(model['operations'], 'model.operations');
+      final modelRuntime = _requiredString(model, 'runtime');
+      const modelRuntimes = {'litert', 'litert-lm', 'onnx-runtime', 'import-only'};
+      if (!modelRuntimes.contains(modelRuntime)) {
+        throw FormatException('Unsupported model runtime: $modelRuntime');
+      }
+      final modelFormat = _requiredString(model, 'format');
+      if (modelFormat == 'safetensors' && modelRuntime != 'import-only') {
+        throw const FormatException('Safetensors model requirements must use import-only runtime');
+      }
+      if (modelFormat == 'gguf' && modelRuntime != 'import-only') {
+        throw const FormatException('GGUF is deferred and cannot declare a mobile execution runtime');
+      }
+      final modelOperations = _stringList(model['operations'], 'model.operations');
+      for (final operationId in modelOperations) {
+        if (!operationIds.contains(operationId)) {
+          throw FormatException('Unsupported model operation: $operationId');
+        }
+      }
       _optionalString(model['inputContract']);
       _optionalString(model['outputContract']);
       _optionalString(model['preprocessing']);
@@ -219,6 +235,18 @@ class AqliEdgeCapabilityManifest {
     }
 
     final backendById = {for (final backend in backends) backend.id: backend};
+    final modelIds = models.map((model) => _requiredString(model, 'id')).toSet();
+    if (version == 2) {
+      for (final operation in operations) {
+        for (final modelId in operation.modelIds) {
+          if (!modelIds.contains(modelId)) {
+            throw FormatException(
+              'Operation "${operation.id}" references unknown model "$modelId"',
+            );
+          }
+        }
+      }
+    }
     for (final operation in operations) {
       final backendId = operation.backend;
       if (backendId != null && !backendById.containsKey(backendId)) {
