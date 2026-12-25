@@ -92,9 +92,7 @@
           },
           "policy": {
             "enum": [
-              "execution-priority",
-              "import-only",
-              "deferred"
+              "execution-priority"
             ]
           },
           "extensions": {
