@@ -7,7 +7,7 @@ that a model can run.
 
 ## Schema versions
 
-- Schema v1 remains readable for migration.
+- Schema v1 remains readable for migration when it declares only the currently supported LiteRT/ONNX formats; legacy entries declaring removed formats fail closed.
 - Schema v2 is emitted by this package and requires a top-level `models`
   array. Model requirements are explicit and do not imply runtime availability.
 
