@@ -14,9 +14,8 @@ be conflated:
    runnable, and verified for one platform/ABI.
 
 The JSON Schema in `assets/aqli_edge_capability.schema.json` defines the
-contract. The Aqli builder is the authority that generates manifests for each
-target. Hand-edited or stale generated manifests must not be treated as proof
-of runtime capability.
+contract. The `aqli_edge` repository owns the builder and generates manifests
+for each target. Build metadata must not depend on the broader AQLI repository.
 
 ## Mobile/edge priorities
 
@@ -24,8 +23,6 @@ of runtime capability.
 |---|---|---|
 | LiteRT | Execution priority | Primary mobile/edge model path |
 | ONNX | Execution priority | Additional model coverage |
-| Safetensors | Import-only | Not an inference runtime; require an explicit, validated conversion path before execution |
-| GGUF | Deferred | Excluded from the initial mobile execution profile |
 
 LiteRT-LM is a distinct generative-model execution integration. Do not infer
 LiteRT-LM availability from the presence of a generic LiteRT delegate.
@@ -81,7 +78,7 @@ These checks intentionally fail closed. Build-time declarations and host linkage
 
 ## Builder responsibilities
 
-The Aqli builder must:
+The `aqli_edge` builder must:
 
 1. Generate a manifest per target platform and ABI.
 2. Derive backend linkage and packaging from inspected build outputs.
@@ -91,7 +88,7 @@ The Aqli builder must:
 5. Fail verification when a required operation is advertised as runnable
    without its adapter, runtime dependencies or required artifacts.
 6. Preserve legacy `aqli_edge_profile.json` loading during schema migration.
-7. Keep Safetensors import-only and GGUF deferred in the default mobile profile.
+7. Reject formats other than LiteRT and ONNX from the mobile model lifecycle.
 8. Distinguish generic LiteRT from LiteRT-LM.
 
 ## Compatibility and migration
@@ -112,8 +109,8 @@ manifest carries the stronger execution contract.
   artifacts.
 - Verify every runnable operation against a registered native adapter.
 - Verify model/operation/backend compatibility.
-- Verify Safetensors is not treated as directly executable.
-- Verify GGUF is absent from the default mobile execution profile.
+- Verify only LiteRT and ONNX are accepted by the mobile model lifecycle.
+- Verify build and release workflows run without checking out the broader AQLI repository.
 - Verify host-specific absolute paths are not emitted.
 - Run existing profile parser and native runtime compatibility tests.
 - Run an airplane-mode test for each operation marked `offline: true`.
