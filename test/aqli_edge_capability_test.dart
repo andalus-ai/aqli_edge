@@ -171,6 +171,27 @@ void main() {
     );
   });
 
+
+  test('schema v2 rejects out-of-scope model formats', () {
+    for (final format in ['gguf', 'safetensors']) {
+      final manifestJson = sample(version: 2);
+      manifestJson['models'] = [
+        {
+          'id': 'out-of-scope-model',
+          'family': 'unknown',
+          'format': format,
+          'runtime': 'litert',
+          'operations': <String>[],
+        },
+      ];
+      expect(
+        () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+        throwsFormatException,
+        reason: '$format must not be accepted by the mobile edge contract',
+      );
+    }
+  });
+
   test('unknown operation identifiers are unavailable', () {
     final manifest = AqliEdgeCapabilityManifest.fromJsonMap(sample());
     expect(manifest.canRun('future-operation'), isFalse);
