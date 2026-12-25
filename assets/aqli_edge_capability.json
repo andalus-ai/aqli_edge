@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "runtime": {
     "name": "aqli_edge",
     "version": "0.0.1",
@@ -213,5 +213,6 @@
       "reason": "No target-specific builder manifest has been generated"
     }
   ],
-  "artifacts": []
+  "artifacts": [],
+  "models": []
 }
