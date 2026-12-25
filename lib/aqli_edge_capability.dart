@@ -202,6 +202,15 @@ class AqliEdgeCapabilityManifest {
       if (!modelRuntimes.contains(modelRuntime)) {
         throw FormatException('Unsupported model runtime: $modelRuntime');
       }
+      final modelFormat = _requiredString(model, 'format');
+      if (modelFormat == 'litert' &&
+          modelRuntime != 'litert' &&
+          modelRuntime != 'litert-lm') {
+        throw const FormatException('LiteRT models require a LiteRT runtime');
+      }
+      if (modelFormat == 'onnx' && modelRuntime != 'onnx-runtime') {
+        throw const FormatException('ONNX models require ONNX Runtime');
+      }
       final modelOperations = _stringList(model['operations'], 'model.operations');
       for (final operationId in modelOperations) {
         if (!operationIds.contains(operationId)) {
