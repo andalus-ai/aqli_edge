@@ -47,13 +47,13 @@ The repository owns its build entry point:
 
 ```bash
 # Host C runtime and native smoke tests
-tool/build_mobile_runtime.sh host
+bash tool/build_mobile_runtime.sh host
 
 # Android native bridge for the default ABI set
-ANDROID_NDK_HOME="$ANDROID_NDK_HOME" tool/build_mobile_runtime.sh android
+ANDROID_NDK_HOME="$ANDROID_NDK_HOME" bash tool/build_mobile_runtime.sh android
 
 # Both host and Android
-tool/build_mobile_runtime.sh all
+bash tool/build_mobile_runtime.sh all
 ```
 
 Configure `AQLI_EDGE_ANDROID_ABIS` to choose Android ABIs, for example
