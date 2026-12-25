@@ -61,4 +61,12 @@ if(NOT WIN32)
     add_executable(aqli_edge_runtime_loader_test test/aqli_edge_runtime_loader_test.c)
     target_link_libraries(aqli_edge_runtime_loader_test PRIVATE aqli_edge_runtime)
     add_test(NAME aqli_edge_runtime_loader_test COMMAND aqli_edge_runtime_loader_test)
+
+    add_library(aqli_edge_litert_incomplete_stub SHARED test/litert_incomplete_stub.c)
+    add_executable(aqli_edge_runtime_litert_probe_test test/aqli_edge_runtime_litert_probe_test.c)
+    target_link_libraries(aqli_edge_runtime_litert_probe_test PRIVATE aqli_edge_runtime)
+    add_dependencies(aqli_edge_runtime_litert_probe_test aqli_edge_litert_incomplete_stub)
+    add_test(
+        NAME aqli_edge_runtime_litert_probe_test
+        COMMAND aqli_edge_runtime_litert_probe_test $<TARGET_FILE:aqli_edge_litert_incomplete_stub>)
 endif()
