@@ -2429,7 +2429,7 @@ void main() {
       r'requestedGeneratedTokens=6, generationStopTokens=106,1, '
       r'generationStopSource=generation-config+tokenizer-vocab, '
       r'generatedTokens=236881,38475,106,107, '
-      r'generatedTokenTexts=236881=?,38475=▁Hungary,106=<turn|>,107="',
+      r'generatedTokenTexts=236881=?,38475=▁Hungary,106=<turn|>,107="'
       r'generatedTextPreview=? Hungary, generatedTextStatus=text, '
       r'generatedStopped=true, '
       r'generatedStopToken=106, generatedStopTokenText=<turn|>, '
