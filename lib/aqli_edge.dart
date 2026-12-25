@@ -818,19 +818,14 @@ class AqliEdge {
     AqliEdgeModelProbe? probe,
     bool inspectModel = true,
   }) async* {
-    await _ensureOperationRunnable(request);
-    if (readiness != null) {
-      final checkedReadiness = AqliEdgeNativeModelReadinessContract(
-        requestContract: readiness.requestContract,
-        probe: probe ?? readiness.probe,
-      );
-      if (!checkedReadiness.ready) {
-        throw StateError(
-          checkedReadiness.failureMessage ??
-              'Native model is not ready for ${request.mode}',
-        );
-      }
-    }
+    final checkedReadiness = await _requireNativeRunReadiness(
+      request,
+      readiness: readiness,
+      probe: probe,
+      inspectModel: inspectModel,
+    );
+    _requireMatchingReadiness(request, checkedReadiness);
+    _requireReadyModel(checkedReadiness);
     yield* streamOperation(request);
   }
 
