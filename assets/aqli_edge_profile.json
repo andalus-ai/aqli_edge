@@ -1,5 +1,5 @@
 {
-  "runtimeTarget": "mobile-edge",
+  "runtimeTarget": "mobile",
   "pluginPath": ".",
   "modelFormats": [
     "litert",
