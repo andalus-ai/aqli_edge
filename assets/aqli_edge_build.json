@@ -3,11 +3,13 @@
   "version": "0.1.0",
   "runtimeOrigin": "aqli_edge-native-build",
   "runtimeIntegration": "flutter-method-channel-ffi-native",
-  "runtimeOwnership": "independent",
   "usesAqliCli": false,
   "usesAqliJvmRuntime": false,
-  "targetPlatform": "unconfigured",
+  "host": "unconfigured",
   "buildProfile": "unconfigured",
+  "macosDeploymentTarget": "unconfigured",
+  "libraryPath": null,
+  "headerPath": null,
   "compiled": false,
   "runtimeExportsVerified": false,
   "runtimeExportSymbolCount": 0,
@@ -19,9 +21,13 @@
   "androidRuntimeExportsVerified": false,
   "androidRuntimeExportLibraryCount": 0,
   "androidAbis": [],
+  "androidPlatform": "unconfigured",
+  "androidNdkToolchainFile": null,
   "androidLiteRtRuntimePackaged": false,
   "androidOnnxRuntimePackaged": false,
+  "androidBridgeRuntimeError": "",
   "invalidNativeLibraries": [],
+  "optionalInvalidNativeLibraries": [],
   "modelFormats": [
     "litert",
     "onnx"
@@ -37,5 +43,6 @@
     "special_tokens_map.json",
     "generation_config.json",
     "config.json"
-  ]
+  ],
+  "runtimeOwnership": "independent"
 }
