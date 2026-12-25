@@ -14,11 +14,6 @@ on:
       - "assets/aqli_edge_build.json"
       - "tool/**"
       - "docs/**"
-      - "assets/aqli_edge_capability.schema.json"
-      - "assets/aqli_edge_profile.json"
-      - "assets/aqli_edge_build.json"
-      - "tool/**"
-      - "docs/**"
       - "pubspec.yaml"
       - ".github/workflows/dart-capability.yml"
   push:
@@ -29,6 +24,11 @@ on:
       - "native/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
+      - "assets/aqli_edge_capability.schema.json"
+      - "assets/aqli_edge_profile.json"
+      - "assets/aqli_edge_build.json"
+      - "tool/**"
+      - "docs/**"
       - "pubspec.yaml"
 
 jobs:
