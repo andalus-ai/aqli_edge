@@ -193,6 +193,24 @@ void main() {
   });
 
 
+
+  test('schema v2 rejects mismatched model format and runtime pairs', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'invalid-onnx-runtime',
+        'family': 'test',
+        'format': 'onnx',
+        'runtime': 'litert',
+        'operations': <String>[],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
   test('profile parser fails closed for unsupported model formats', () {
     for (final format in ['gguf', 'safetensors']) {
       expect(
