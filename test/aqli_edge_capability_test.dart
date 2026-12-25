@@ -192,6 +192,23 @@ void main() {
     }
   });
 
+
+  test('profile parser fails closed for unsupported model formats', () {
+    for (final format in ['gguf', 'safetensors']) {
+      expect(
+        () => AqliEdgeProfile.fromMap({'modelFormats': [format]}),
+        throwsFormatException,
+      );
+    }
+    final profile = AqliEdgeProfile.fromMap({
+      'modelFormats': ['litert', 'onnx'],
+    });
+    expect(profile.formats, {
+      AqliEdgeModelFormat.litert,
+      AqliEdgeModelFormat.onnx,
+    });
+  });
+
   test('unknown operation identifiers are unavailable', () {
     final manifest = AqliEdgeCapabilityManifest.fromJsonMap(sample());
     expect(manifest.canRun('future-operation'), isFalse);
