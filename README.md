@@ -1,6 +1,6 @@
 # aqli_edge
 
-Flutter plugin surface for running Aqli on mobile and edge devices.
+Independent offline-first Flutter/native runtime for mobile and edge devices. The project is derived historically from AQLI, but has its own architecture, build lifecycle, release process, and runtime contracts.
 
 ## Capability contract
 
@@ -11,44 +11,17 @@ Legacy feature flags never imply that an operation is runnable or verified.
 See [Capability contract](docs/CAPABILITY_CONTRACT.md) for readiness semantics,
 backend priorities, and model-family requirements.
 
-## Runtime relationship
+## Project boundary
 
-`aqli_edge` is the mobile edge runtime path for Aqli. It is not an
-unrelated runtime, and it should not launch `aqli run` from a mobile app.
+`aqli_edge` is an independent mobile/edge project. It does not depend on the `aqli` repository, its CLI/JVM runtime, builder scripts, generated outputs, services, or release process. Historical derivation does not create a runtime or build dependency.
 
-The builder flow stays in the main Aqli project:
+The project owns its native runtime bridge, Android/iOS integration, build tooling, model preparation, capability manifests, packaging checks, and mobile release artifacts. Applications integrate through this Flutter API and the native bridge; they do not need the broader AQLI project.
 
-```text
-aqli/create-builder-script.sh
-  -> aqli/scripts/run-build-mobile.sh
-  -> aqli/scripts/build-mobile-runtime.sh
-  -> mobile/aqli_edge/assets/aqli_edge_profile.json
-  -> mobile/aqli_edge/assets/aqli_edge_build.json
-```
+## Supported model execution
 
-The Flutter plugin calls the generated native runtime directly:
+The only in-scope model formats are **LiteRT** (including the separately validated LiteRT-LM path where applicable) and **ONNX** through ONNX Runtime. GGUF and Safetensors are outside this project's scope and are not accepted model formats, execution backends, import paths, build options, or roadmap items.
 
-```text
-Flutter Dart API
-  -> MethodChannel / FFI
-  -> Swift or Kotlin/JNI
-  -> aqli_edge_runtime_run_operation(...)
-  -> packaged LiteRT / ONNX native delegates
-```
-
-So the current shape is Aqli-generated and Aqli-aligned native edge
-runtime, not the JVM/desktop CLI embedded into Flutter. The long-term contract
-is that Aqli runner logic is ported into mobile-safe native adapters behind
-this bridge. Legacy `aqli_edge_runtime_infer*` exports remain available, but
-new platform code should call `aqli_edge_runtime_run_operation` so text, TTS,
-and STT use one native operation path.
-
-On host platforms, the Dart FFI helper can also call that operation path
-directly, along with native model probe and adapter diagnostic JSON. The
-MethodChannel implementation still prefers Swift/Kotlin when present, but falls
-back to FFI before using bundled Dart smoke responses. FFI also reads the live
-native model formats, mobile features, build profile, and support checks so
-host tests can catch stale generated assets.
+Offline inference is local by default. Network access may be used by an application for explicit model provisioning, but inference must not silently fall back to a cloud service.
 
 Apps can check this contract from `AqliEdgeNativeRuntimeInfo`:
 
@@ -138,7 +111,7 @@ operation result and the exact readiness/probe state used for that run. The
 older `runText*OnNativeEdge` methods remain available as compatibility wrappers
 for text-generation callers.
 
-The Aqli builder can generate a mobile profile into:
+The `aqli_edge` build tooling generates a target-specific mobile profile into:
 
 ```text
 mobile/aqli_edge/assets/aqli_edge_profile.json
