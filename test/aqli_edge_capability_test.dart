@@ -123,6 +123,54 @@ void main() {
     );
   });
 
+  test('schema v2 accepts an explicit model requirement registry', () {
+    final manifestJson = sample(version: 2, runnable: false, available: false,
+        compatible: false, backend: null);
+    manifestJson['models'] = [
+      {
+        'id': 'embeddinggemma-litert',
+        'family': 'embeddinggemma',
+        'format': 'litert',
+        'runtime': 'litert',
+        'operations': ['embeddings'],
+        'inputContract': 'token-ids-and-attention-mask',
+        'outputContract': 'embedding-vector',
+        'preprocessing': 'embeddinggemma-tokenizer',
+        'tokenizer': 'sentencepiece',
+      },
+    ];
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(manifestJson);
+    expect(manifest.schemaVersion, 2);
+    expect(manifest.models.single['family'], 'embeddinggemma');
+    expect(manifest.canRun('text-generation'), isFalse);
+  });
+
+  test('schema v2 requires model registry while v1 remains readable', () {
+    final legacy = AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 1));
+    expect(legacy.schemaVersion, 1);
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 2)),
+      throwsFormatException,
+    );
+  });
+
+  test('schema v2 rejects unsupported model execution formats', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'bad-model',
+        'family': 'unknown',
+        'format': 'ggufx',
+        'runtime': 'unknown',
+        'operations': <String>[],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
   test('unknown operation identifiers are unavailable', () {
     final manifest = AqliEdgeCapabilityManifest.fromJsonMap(sample());
     expect(manifest.canRun('future-operation'), isFalse);
