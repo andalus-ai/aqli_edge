@@ -144,7 +144,7 @@ enum AqliEdgeNativeOperationMode {
 class AqliEdgeProfile {
   const AqliEdgeProfile({
     this.runtimeTarget = 'mobile',
-    this.pluginPath = 'mobile/aqli_edge',
+    this.pluginPath = '.',
     this.formats = const {AqliEdgeModelFormat.litert, AqliEdgeModelFormat.onnx},
     this.features = const {
       AqliEdgeFeature.text,
@@ -157,7 +157,7 @@ class AqliEdgeProfile {
   factory AqliEdgeProfile.fromMap(Map<dynamic, dynamic> map) {
     return AqliEdgeProfile(
       runtimeTarget: map['runtimeTarget']?.toString() ?? 'mobile',
-      pluginPath: map['pluginPath']?.toString() ?? 'mobile/aqli_edge',
+      pluginPath: map['pluginPath']?.toString() ?? '.',
       formats: _parseFormats(map['formats'] ?? map['modelFormats']),
       features: _parseFeatures(map['features'] ?? map['mobileFeatures']),
       modelSidecarFiles: _parseModelSidecarFiles(map['modelSidecarFiles']),
