@@ -9,6 +9,16 @@ on:
       - "native/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
+      - "assets/aqli_edge_capability.schema.json"
+      - "assets/aqli_edge_profile.json"
+      - "assets/aqli_edge_build.json"
+      - "tool/**"
+      - "docs/**"
+      - "assets/aqli_edge_capability.schema.json"
+      - "assets/aqli_edge_profile.json"
+      - "assets/aqli_edge_build.json"
+      - "tool/**"
+      - "docs/**"
       - "pubspec.yaml"
       - ".github/workflows/dart-capability.yml"
   push:
@@ -37,11 +47,10 @@ jobs:
         run: bash tool/test_ios_framework_embedding.sh
       - name: Verify native backend packaging evidence contract
         run: bash native/test/check_backend_packaging_contract.sh
-      - name: Build and test native C runtime
-        run: |
-          cmake -S native -B build/native -DAQLI_EDGE_GENERATED_INCLUDE_DIR=native/generated/include
-          cmake --build build/native --parallel
-          ctest --test-dir build/native --output-on-failure
+      - name: Build and test native C runtime using repository-owned tooling
+        run: bash tool/build_mobile_runtime.sh host
+      - name: Validate builder shell syntax
+        run: bash -n tool/build_mobile_runtime.sh
 
   ios-build:
     runs-on: macos-latest
