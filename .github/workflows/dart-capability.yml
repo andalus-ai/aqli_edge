@@ -57,7 +57,7 @@ jobs:
         working-directory: example
         run: flutter pub get
       - name: Verify SwiftPM plugin source mirror
-        run: cmp ios/Classes/AqliEdgePlugin.swift ios/aqli_edge/Sources/aqli_edge/GollekEdgePlugin.swift
+        run: cmp ios/Classes/AqliEdgePlugin.swift ios/aqli_edge/Sources/aqli_edge/AqliEdgePlugin.swift
       - name: Build iOS simulator example
         working-directory: example
         run: flutter build ios --simulator --no-codesign
