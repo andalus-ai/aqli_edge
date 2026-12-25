@@ -357,9 +357,8 @@ class AqliEdgeNativeRuntimeInfo {
     required this.headerPath,
     required this.formats,
     required this.features,
-    this.runtimeOrigin = 'aqli-builder-native-c',
+    this.runtimeOrigin = 'aqli_edge-native-build',
     this.runtimeIntegration = 'flutter-method-channel-ffi-native-c',
-    this.aqliRelationship = 'generated-by-aqli-builder',
     this.usesAqliCli = false,
     this.usesAqliJvmRuntime = false,
     this.nativeLibraryName = '',
@@ -405,12 +404,10 @@ class AqliEdgeNativeRuntimeInfo {
       formats: formats,
       features: features,
       runtimeOrigin:
-          map['runtimeOrigin']?.toString() ?? 'aqli-builder-native-c',
+          map['runtimeOrigin']?.toString() ?? 'aqli_edge-native-build',
       runtimeIntegration:
           map['runtimeIntegration']?.toString() ??
           'flutter-method-channel-ffi-native-c',
-      aqliRelationship:
-          map['aqliRelationship']?.toString() ?? 'generated-by-aqli-builder',
       usesAqliCli: _parseBool(map['usesAqliCli']),
       usesAqliJvmRuntime: _parseBool(map['usesAqliJvmRuntime']),
       nativeLibraryName: map['nativeLibraryName']?.toString() ?? '',
@@ -468,7 +465,6 @@ class AqliEdgeNativeRuntimeInfo {
   final Set<AqliEdgeFeature> features;
   final String runtimeOrigin;
   final String runtimeIntegration;
-  final String aqliRelationship;
   final bool usesAqliCli;
   final bool usesAqliJvmRuntime;
   final String nativeLibraryName;
@@ -655,7 +651,6 @@ class AqliEdgeNativeRuntimeInfo {
       'mobileFeatures': features.map((feature) => feature.value).toList(),
       'runtimeOrigin': runtimeOrigin,
       'runtimeIntegration': runtimeIntegration,
-      'aqliRelationship': aqliRelationship,
       'runtimeExecutionMode': runtimeExecutionMode.value,
       'usesAqliCli': usesAqliCli,
       'usesAqliJvmRuntime': usesAqliJvmRuntime,
