@@ -1,7 +1,6 @@
 import 'aqli_edge_profile.dart';
 
-const int aqliEdgeCapabilitySchemaVersion = 2;
-const Set<int> supportedAqliEdgeCapabilitySchemaVersions = {1, 2};
+const int aqliEdgeCapabilitySchemaVersion = 1;
 
 class AqliEdgeBackendCapability {
   const AqliEdgeBackendCapability({
@@ -91,7 +90,6 @@ class AqliEdgeCapabilityManifest {
     required this.backends,
     required this.operations,
     this.artifacts = const [],
-    this.models = const [],
     this.isLegacyFallback = false,
   });
 
@@ -100,15 +98,14 @@ class AqliEdgeCapabilityManifest {
   final Map<String, Object?> target;
   final List<Map<String, Object?>> formats;
   final List<Map<String, Object?>> artifacts;
-  final List<Map<String, Object?>> models;
   final List<AqliEdgeBackendCapability> backends;
   final List<AqliEdgeOperationCapability> operations;
   final bool isLegacyFallback;
 
   factory AqliEdgeCapabilityManifest.fromJsonMap(Map<dynamic, dynamic> map) {
-    _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts', 'models'}, 'manifest');
+    _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts'}, 'manifest');
     final version = map['schemaVersion'];
-    if (version is! int || !supportedAqliEdgeCapabilitySchemaVersions.contains(version)) {
+    if (version != aqliEdgeCapabilitySchemaVersion) {
       throw FormatException(
         'Unsupported Aqli Edge capability schema version: $version',
       );
@@ -136,20 +133,44 @@ class AqliEdgeCapabilityManifest {
     }
 
     final formats = _mapList(map['formats'], 'formats');
-    final backends = _mapList(map['backends'], 'backends')
+    final backendMaps = _mapList(map['backends'], 'backends');
+    for (final backendMap in backendMaps) {
+      _allowKeys(backendMap, const {
+        'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
+      }, 'backend');
+      _requireOneOf(backendMap, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
+      const accelerators = {
+        'cpu', 'gpu', 'npu', 'nnapi', 'coreml', 'metal', 'xnnpack',
+      };
+      for (final accelerator in _stringList(backendMap['accelerators'], 'accelerators')) {
+        if (!accelerators.contains(accelerator)) {
+          throw FormatException('Unsupported accelerator: $accelerator');
+        }
+      }
+    }
+    final backends = backendMaps
         .map(AqliEdgeBackendCapability.fromMap)
         .toList(growable: false);
-    final operations = _mapList(map['operations'], 'operations')
+    final operationMaps = _mapList(map['operations'], 'operations');
+    const operationIds = {
+      'text-generation', 'function-calling', 'speech-to-text', 'text-to-speech',
+      'streaming-asr', 'streaming-tts', 'vad', 'vision', 'embeddings',
+      'image-segmentation', 'multimodal',
+    };
+    for (final operationMap in operationMaps) {
+      _allowKeys(operationMap, const {
+        'id', 'declared', 'available', 'compatible', 'runnable', 'verified',
+        'offline', 'streaming', 'backend', 'modelIds', 'reason',
+      }, 'operation');
+      _requireOneOf(operationMap, 'id', operationIds);
+      _stringList(operationMap['modelIds'], 'operation.modelIds');
+    }
+    final operations = operationMaps
         .map(AqliEdgeOperationCapability.fromMap)
         .toList(growable: false);
     final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
-    if (version == 2 && !map.containsKey('models')) {
-      throw const FormatException('Schema v2 requires a models array');
-    }
-    final models = _mapList(map['models'] ?? const [], 'models');
 
     _requireUniqueIds(formats, 'formats');
-    _requireUniqueIds(models, 'models');
     _requireUniqueIds(backends, 'backends');
     _requireUniqueIds(operations, 'operations');
     for (final format in formats) {
@@ -158,69 +179,12 @@ class AqliEdgeCapabilityManifest {
       _requireOneOf(format, 'policy', const {'execution-priority', 'import-only', 'deferred'});
       _stringList(format['extensions'], 'format.extensions');
     }
-    for (final backend in backends) {
-      _requireOneOf(backend, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
-      _allowKeys(backend, const {
-        'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
-      }, 'backend');
-      const accelerators = {
-        'cpu', 'gpu', 'npu', 'nnapi', 'coreml', 'metal', 'xnnpack',
-      };
-      for (final accelerator in backend.accelerators) {
-        if (!accelerators.contains(accelerator)) {
-          throw FormatException('Unsupported accelerator: $accelerator');
-        }
-      }
-    }
-    const operationIds = {
-      'text-generation', 'function-calling', 'speech-to-text', 'text-to-speech',
-      'streaming-asr', 'streaming-tts', 'vad', 'vision', 'embeddings',
-      'image-segmentation', 'multimodal',
-    };
     for (final operation in operations) {
       if (!operationIds.contains(operation.id)) {
         throw FormatException('Unsupported operation id: ${operation.id}');
       }
     }
-    for (final operationMap in _mapList(map['operations'], 'operations')) {
-      _allowKeys(operationMap, const {
-        'id', 'declared', 'available', 'compatible', 'runnable', 'verified',
-        'offline', 'streaming', 'backend', 'modelIds', 'reason',
-      }, 'operation');
-      _stringList(operationMap['modelIds'], 'operation.modelIds');
-    }
-    for (final model in models) {
-      _allowKeys(model, const {
-        'id', 'family', 'format', 'runtime', 'operations',
-        'inputContract', 'outputContract', 'preprocessing', 'tokenizer',
-      }, 'model');
-      _requiredString(model, 'id');
-      _requiredString(model, 'family');
-      _requireOneOf(model, 'format', const {'litert', 'onnx', 'safetensors', 'gguf'});
-      final modelRuntime = _requiredString(model, 'runtime');
-      const modelRuntimes = {'litert', 'litert-lm', 'onnx-runtime', 'import-only'};
-      if (!modelRuntimes.contains(modelRuntime)) {
-        throw FormatException('Unsupported model runtime: $modelRuntime');
-      }
-      final modelFormat = _requiredString(model, 'format');
-      if (modelFormat == 'safetensors' && modelRuntime != 'import-only') {
-        throw const FormatException('Safetensors model requirements must use import-only runtime');
-      }
-      if (modelFormat == 'gguf' && modelRuntime != 'import-only') {
-        throw const FormatException('GGUF is deferred and cannot declare a mobile execution runtime');
-      }
-      final modelOperations = _stringList(model['operations'], 'model.operations');
-      for (final operationId in modelOperations) {
-        if (!operationIds.contains(operationId)) {
-          throw FormatException('Unsupported model operation: $operationId');
-        }
-      }
-      _optionalString(model['inputContract']);
-      _optionalString(model['outputContract']);
-      _optionalString(model['preprocessing']);
-      _optionalString(model['tokenizer']);
-    }
-    for (final artifact of artifacts) {
+    for (final artifact in artifacts) {
       _allowKeys(artifact, const {'id', 'packaged', 'sha256', 'relativePath'}, 'artifact');
       _requiredString(artifact, 'id');
       _requiredBool(artifact, 'packaged');
@@ -235,18 +199,6 @@ class AqliEdgeCapabilityManifest {
     }
 
     final backendById = {for (final backend in backends) backend.id: backend};
-    final modelIds = models.map((model) => _requiredString(model, 'id')).toSet();
-    if (version == 2) {
-      for (final operation in operations) {
-        for (final modelId in operation.modelIds) {
-          if (!modelIds.contains(modelId)) {
-            throw FormatException(
-              'Operation "${operation.id}" references unknown model "$modelId"',
-            );
-          }
-        }
-      }
-    }
     for (final operation in operations) {
       final backendId = operation.backend;
       if (backendId != null && !backendById.containsKey(backendId)) {
@@ -292,7 +244,6 @@ class AqliEdgeCapabilityManifest {
       backends: backends,
       operations: operations,
       artifacts: artifacts,
-      models: models,
     );
   }
 
