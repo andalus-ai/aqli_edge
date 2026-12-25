@@ -187,14 +187,17 @@ class AqliEdgeProfile {
   }
 
   static Set<AqliEdgeModelFormat> _parseFormats(Object? value) {
-    final formats = _parseValues(value)
-        .map(AqliEdgeModelFormat.fromValue)
-        .whereType<AqliEdgeModelFormat>()
-        .toSet();
-    if (formats.isEmpty) {
+    final values = _parseValues(value).toList(growable: false);
+    if (values.isEmpty) {
       return mobileDefault.formats;
     }
-    return Set.unmodifiable(formats);
+    final formats = values
+        .map(AqliEdgeModelFormat.fromValue)
+        .toList(growable: false);
+    if (formats.any((format) => format == null)) {
+      throw FormatException('Profile contains an unsupported model format');
+    }
+    return Set.unmodifiable(formats.cast<AqliEdgeModelFormat>());
   }
 
   static Set<AqliEdgeFeature> _parseFeatures(Object? value) {
