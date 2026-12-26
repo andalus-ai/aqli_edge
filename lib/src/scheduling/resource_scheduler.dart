@@ -57,11 +57,9 @@ final class AqliEdgeCandidateResourceProfile {
     required this.cpuSlots,
     required this.requiresAccelerator,
     required List<String> supportedAccelerators,
-    this.persistentStorageBytes = 0,
   }) : supportedAccelerators = List.unmodifiable(supportedAccelerators) {
     _nonNegative(peakMemoryBytes, 'peakMemoryBytes');
     _nonNegative(cpuSlots, 'cpuSlots');
-    _nonNegative(persistentStorageBytes, 'persistentStorageBytes');
     if (cpuSlots == 0) throw ArgumentError.value(cpuSlots, 'cpuSlots');
     if (requiresAccelerator && this.supportedAccelerators.isEmpty) {
       throw ArgumentError('Accelerator-required candidates must declare supported accelerators');
@@ -73,7 +71,6 @@ final class AqliEdgeCandidateResourceProfile {
   final int cpuSlots;
   final bool requiresAccelerator;
   final List<String> supportedAccelerators;
-  final int persistentStorageBytes;
 }
 
 final class AqliEdgeSchedulingRequest {
@@ -289,8 +286,8 @@ final class AqliEdgeResourceScheduler {
           pressureReason ??= AqliEdgeScheduleReason.cpuCapacityUnavailable;
           continue;
         }
-        if (backendUse[backend] != null &&
-            backendUse[backend]! >= (capacity.backendSessionLimits[backend] ?? 0)) {
+        if ((backendUse[backend] ?? 0) >=
+            (capacity.backendSessionLimits[backend] ?? 0)) {
           pressureReason ??= AqliEdgeScheduleReason.backendSessionCapacityUnavailable;
           continue;
         }
