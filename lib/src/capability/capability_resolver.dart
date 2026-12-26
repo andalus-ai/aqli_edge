@@ -36,13 +36,11 @@ class AqliEdgeCapabilitySnapshot {
 class AqliEdgeCapabilityRequest {
   const AqliEdgeCapabilityRequest({
     required this.operationId,
-    this.requireInstalledModel = true,
     this.requireVerified = false,
     this.requireOffline = true,
   });
 
   final String operationId;
-  final bool requireInstalledModel;
   final bool requireVerified;
   final bool requireOffline;
 }
@@ -55,6 +53,7 @@ class AqliEdgeCapabilityCandidate {
     required this.declared,
     required this.installed,
     required this.available,
+    required this.formatRegistered,
     required this.compatible,
     required this.runnable,
     required this.verified,
@@ -68,6 +67,7 @@ class AqliEdgeCapabilityCandidate {
   final bool declared;
   final bool installed;
   final bool available;
+  final bool formatRegistered;
   final bool compatible;
   final bool runnable;
   final bool verified;
@@ -149,6 +149,11 @@ class AqliEdgeCapabilityResolver {
         }
       }
       final installed = snapshot.installedModelIds.contains(modelId);
+      final formatId = model['format'] as String;
+      final formatRegistered = snapshot.manifest.formats.any(
+        (format) => format['id'] == formatId &&
+            format['policy'] == 'execution-priority',
+      );
       final targetAbis = snapshot.manifest.target['abis'];
       final compatible = snapshot.manifest.target['platform'] ==
               snapshot.platform &&
@@ -156,15 +161,14 @@ class AqliEdgeCapabilityResolver {
       final available = backend?.available ?? false;
       final operationRunnable = operation.isRunnable &&
           operation.backend == backendId;
-      final runnable = compatible && available && operationRunnable &&
-          (!request.requireInstalledModel || installed);
+      final runnable = installed && formatRegistered && compatible &&
+          available && operationRunnable;
       final verified = runnable && operation.verified &&
           (backend?.verified ?? false);
       final offline = runnable && operation.offline;
       final reasons = <String>[];
-      if (!installed && request.requireInstalledModel) {
-        reasons.add('Model is not installed on this device');
-      }
+      if (!installed) reasons.add('Model is not installed on this device');
+      if (!formatRegistered) reasons.add('Model format is not registered for execution');
       if (!compatible) {
         reasons.add('Target does not match ${snapshot.platform}/${snapshot.abi}');
       }
@@ -195,6 +199,7 @@ class AqliEdgeCapabilityResolver {
         declared: true,
         installed: installed,
         available: available,
+        formatRegistered: formatRegistered,
         compatible: compatible,
         runnable: runnable,
         verified: verified,
@@ -203,7 +208,10 @@ class AqliEdgeCapabilityResolver {
       ));
     }
 
-    final eligible = candidates.where((candidate) => candidate.runnable).toList();
+    final eligible = candidates.where((candidate) =>
+        candidate.runnable &&
+        (!request.requireVerified || candidate.verified) &&
+        (!request.requireOffline || candidate.offlineCapable)).toList();
     final selected = eligible.isEmpty ? null : eligible.first;
     final blockers = selected == null
         ? (candidates.isEmpty
