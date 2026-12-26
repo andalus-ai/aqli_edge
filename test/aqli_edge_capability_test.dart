@@ -118,7 +118,7 @@ void main() {
 
   test('rejects unsupported schema versions', () {
     expect(
-      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 2)),
+      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 3)),
       throwsFormatException,
     );
   });
