@@ -163,6 +163,7 @@ void main() {
         lease: first,
         completion: const AqliEdgeWorkerCompletion(outputRef: 'stale-output'),
         completedAt: DateTime.utc(2026, 12, 26, 1, 4, 1),
+        now: DateTime.utc(2026, 12, 26, 1, 4, 1),
       ), AqliEdgeLeaseMutation.leaseLost);
     });
 
@@ -220,6 +221,7 @@ void main() {
         lease: lease,
         completion: const AqliEdgeWorkerCompletion(outputRef: 'artifact-output-1'),
         completedAt: DateTime.utc(2026, 12, 26, 1, 2, 30),
+        now: DateTime.utc(2026, 12, 26, 1, 2, 30),
       ), AqliEdgeLeaseMutation.applied);
 
       expect((await db.query('tasks')).single['status'], 'completed');
@@ -271,6 +273,7 @@ void main() {
         lease: lease,
         completion: const AqliEdgeWorkerCompletion(outputRef: 'must-not-commit'),
         completedAt: DateTime.utc(2026, 12, 26, 1, 2, 11),
+        now: DateTime.utc(2026, 12, 26, 1, 2, 11),
       ), AqliEdgeLeaseMutation.taskCancelled);
 
       expect((await db.query('tasks')).single['status'], 'cancelled');
