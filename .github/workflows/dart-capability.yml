@@ -49,8 +49,11 @@ jobs:
         run: bash native/test/check_backend_packaging_contract.sh
       - name: Build and test native C runtime using repository-owned tooling
         run: bash tool/build_mobile_runtime.sh host
-      - name: Validate builder shell syntax
-        run: bash -n tool/build_mobile_runtime.sh
+      - name: Validate repository-owned build scripts
+        run: |
+          bash -n tool/build_mobile_runtime.sh
+          bash -n tool/test_android_runtime_dependency_lock.sh
+          bash tool/test_android_runtime_dependency_lock.sh
 
   ios-build:
     runs-on: macos-latest
