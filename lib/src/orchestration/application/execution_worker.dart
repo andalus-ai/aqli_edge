@@ -127,6 +127,7 @@ abstract interface class AqliEdgeWorkerStore {
   Future<AqliEdgeLeaseMutation> recordCheckpoint({
     required AqliEdgeWorkerLease lease,
     required AqliEdgeStageCheckpoint checkpoint,
+    required DateTime now,
   });
 
   Future<AqliEdgeLeaseMutation> completeAtomically({
@@ -182,7 +183,11 @@ final class AqliEdgeWorkerContext {
 
   Future<void> checkpoint(AqliEdgeStageCheckpoint checkpoint) async {
     await throwIfCancelled();
-    final result = await _store.recordCheckpoint(lease: lease, checkpoint: checkpoint)
+    final result = await _store.recordCheckpoint(
+      lease: lease,
+      checkpoint: checkpoint,
+      now: _utcNow(),
+    )
         .catchError((Object error) => throw _persistenceError(error));
     if (result != AqliEdgeLeaseMutation.applied) {
       throw _leaseException(result);
