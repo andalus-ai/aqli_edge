@@ -175,7 +175,49 @@ void main() {
     });
   });
 
-  group('domain immutability and lifecycle primitives', () {
+
+  group('AqliEdgeTaskStateMachine', () {
+    const machine = AqliEdgeTaskStateMachine();
+
+    test('allows the normal task lifecycle', () {
+      expect(machine.canTransition(
+        AqliEdgeTaskStatus.accepted,
+        AqliEdgeTaskStatus.validated,
+      ), isTrue);
+      expect(machine.canTransition(
+        AqliEdgeTaskStatus.running,
+        AqliEdgeTaskStatus.completed,
+      ), isTrue);
+    });
+
+    test('allows compensation only from running and then terminates', () {
+      expect(machine.canTransition(
+        AqliEdgeTaskStatus.running,
+        AqliEdgeTaskStatus.compensating,
+      ), isTrue);
+      expect(machine.canTransition(
+        AqliEdgeTaskStatus.compensating,
+        AqliEdgeTaskStatus.compensated,
+      ), isTrue);
+      expect(machine.isTerminal(AqliEdgeTaskStatus.compensated), isTrue);
+    });
+
+    test('rejects illegal transitions and terminal-state reopening', () {
+      expect(
+        () => machine.validateTransition(
+          AqliEdgeTaskStatus.accepted,
+          AqliEdgeTaskStatus.completed,
+        ),
+        throwsA(isA<AqliEdgeOrchestrationException>()),
+      );
+      expect(machine.isTerminal(AqliEdgeTaskStatus.completed), isTrue);
+      expect(machine.canTransition(
+        AqliEdgeTaskStatus.completed,
+        AqliEdgeTaskStatus.running,
+      ), isFalse);
+    });
+  });
+\n  group('domain immutability and lifecycle primitives', () {
     test('task constraints defensively copy mutable sets', () {
       final backends = <String>{'litert'};
       final constraints = AqliEdgeTaskConstraints(allowedBackends: backends);
