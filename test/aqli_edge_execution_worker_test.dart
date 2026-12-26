@@ -54,7 +54,10 @@ final class FakeStore implements AqliEdgeWorkerStore {
   }
 
   @override
-  Future<bool> isCancellationRequested(AqliEdgeWorkerLease lease) async => cancellationRequested;
+  Future<bool> isCancellationRequested(AqliEdgeWorkerLease lease, {required DateTime now}) async => cancellationRequested;
+
+  @override
+  Future<bool> requestCancellation({required AqliEdgeTaskId taskId, required DateTime requestedAt}) async => true;
 
   @override
   Future<AqliEdgeLeaseMutation> recordCheckpoint({required AqliEdgeWorkerLease lease, required AqliEdgeStageCheckpoint checkpoint}) async {
