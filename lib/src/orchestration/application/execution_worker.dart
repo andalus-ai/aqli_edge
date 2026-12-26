@@ -298,6 +298,7 @@ final class AqliEdgeExecutionWorker {
           retryable: error.retryable,
         ),
         failedAt: _now(),
+        now: _now(),
       );
       return _terminalDisposition(result, AqliEdgeWorkerDisposition.failed);
     } catch (error) {
@@ -309,6 +310,7 @@ final class AqliEdgeExecutionWorker {
           retryable: false,
         ),
         failedAt: _now(),
+        now: _now(),
       );
       return _terminalDisposition(result, AqliEdgeWorkerDisposition.failed);
     }
