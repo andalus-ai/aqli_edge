@@ -37,7 +37,15 @@ ctest --test-dir build/native --output-on-failure
 
 ## Concurrency boundary
 
-This contract defines handle ownership and sequential lifecycle behavior. It
-does not yet claim thread-safe concurrent calls on the same handle or safe
-close racing with inference. Those require explicit per-session synchronization
-and must be implemented and stress-tested before concurrent use is advertised.
+The runtime's last-error diagnostic buffer is thread-local, so one caller's
+`aqli_edge_runtime_last_error()` text is not overwritten by another thread.
+This is only diagnostic isolation; it is not a session-safety guarantee.
+
+The session table, slot fields, LiteRT decode context, and several inspection
+caches still contain shared mutable state. This release therefore does **not**
+claim thread-safe concurrent open/close, concurrent operations on one handle,
+or close racing with inference. Callers should serialize runtime lifecycle and
+operation calls until the per-session lease/close protocol and cross-platform
+stress tests land. The next concurrency change must protect registry lookup and
+slot lifetime, reject or wait for close while a session is leased, and define
+callback re-entrancy without holding a global lock across user callbacks.
