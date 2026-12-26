@@ -20,6 +20,7 @@ extern "C" {
 typedef struct AqliEdgeRegistry AqliEdgeRegistry;
 typedef struct AqliEdgeReservation AqliEdgeReservation;
 typedef struct AqliEdgeLease AqliEdgeLease;
+typedef uint32_t (*AqliEdgeRegistryOperation)(void *user_data);
 
 enum {
   AQLI_EDGE_REGISTRY_OK = 0,
@@ -53,6 +54,12 @@ aqli_edge_registry_acquire(const AqliEdgeRegistry *registry, uint64_t handle,
                            AqliEdgeLease **out_lease);
 AQLI_EDGE_REGISTRY_EXPORT uint32_t
 aqli_edge_registry_release(AqliEdgeLease *lease);
+/* Executes callback under the session operation lock. Do not re-enter the
+ * lock or synchronously close the same session from the callback. */
+AQLI_EDGE_REGISTRY_EXPORT uint32_t
+aqli_edge_registry_with_operation(const AqliEdgeLease *lease,
+                                  AqliEdgeRegistryOperation callback,
+                                  void *user_data);
 AQLI_EDGE_REGISTRY_EXPORT uint32_t
 aqli_edge_registry_close(const AqliEdgeRegistry *registry, uint64_t handle);
 
