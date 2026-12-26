@@ -188,6 +188,10 @@ The initial Android adapter uses `AudioRecord` and a pull-based binary `MethodCh
 
 The plugin declares `RECORD_AUDIO` and returns a typed permission-denied error if the embedding application has not granted runtime permission. The host application remains responsible for presenting the runtime permission prompt before starting capture; the plugin does not display an unsolicited prompt. The first slice supports exact-rate PCM16 mono/stereo capture at requested rates accepted by Android and rejects unsupported configurations rather than silently relabeling audio.
 
+The adapter now requests runtime microphone permission through the plugin's `ActivityAware` bridge. The permission prompt is initiated only when the application explicitly starts capture; if no foreground Activity is attached, the adapter receives a typed permission-restricted failure. The host app still owns its rationale UX and must declare the permission in its merged manifest.
+
+Native reads use non-blocking `AudioRecord.read` polling and a session generation token. `audioStopCapture` invalidates the generation and stops/releases the recorder directly rather than queueing behind the read executor; an in-flight read exits with a typed cancellation result. This avoids the previous deadlock where stop could wait behind a blocking read on the same single-thread executor.
+
 This slice does not yet claim audio-focus management, route/interruption recovery, automatic sample-rate conversion, physical-device verification, or iOS support. Those remain explicit follow-up work. A read already in flight when Dart pauses may complete as one retained frame; further reads stop until resume, so in-flight PCM remains bounded to one frame.
 
 ### M4.3 — iOS capture adapter
