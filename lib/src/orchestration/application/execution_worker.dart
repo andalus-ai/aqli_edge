@@ -134,17 +134,20 @@ abstract interface class AqliEdgeWorkerStore {
     required AqliEdgeWorkerLease lease,
     required AqliEdgeWorkerCompletion completion,
     required DateTime completedAt,
+    required DateTime now,
   });
 
   Future<AqliEdgeLeaseMutation> failAtomically({
     required AqliEdgeWorkerLease lease,
     required AqliEdgeWorkerFailure failure,
     required DateTime failedAt,
+    required DateTime now,
   });
 
   Future<AqliEdgeLeaseMutation> cancelAtomically({
     required AqliEdgeWorkerLease lease,
     required DateTime cancelledAt,
+    required DateTime now,
   });
 }
 
@@ -279,7 +282,12 @@ final class AqliEdgeExecutionWorker {
     } on AqliEdgeOrchestrationException catch (error) {
       if (error.code == AqliEdgeOrchestrationErrorCode.persistenceUnavailable) rethrow;
       if (error.code == AqliEdgeOrchestrationErrorCode.cancelled) {
-        final result = await _store.cancelAtomically(lease: lease, cancelledAt: _now());
+        final cancelledAt = _now();
+        final result = await _store.cancelAtomically(
+          lease: lease,
+          cancelledAt: cancelledAt,
+          now: _now(),
+        );
         return _terminalDisposition(result, AqliEdgeWorkerDisposition.cancelled);
       }
       final result = await _store.failAtomically(
@@ -312,6 +320,7 @@ final class AqliEdgeExecutionWorker {
       lease: lease,
       completion: completion,
       completedAt: _now(),
+      now: _now(),
     );
     return _terminalDisposition(result, AqliEdgeWorkerDisposition.completed);
   }
