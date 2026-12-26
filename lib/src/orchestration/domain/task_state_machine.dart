@@ -54,6 +54,14 @@ final class AqliEdgeTaskStateMachine {
     }
   }
 
-  bool get isTerminalStatus => false;
+  bool isTerminal(AqliEdgeTaskStatus status) {
+    return const {
+      AqliEdgeTaskStatus.completed,
+      AqliEdgeTaskStatus.compensated,
+      AqliEdgeTaskStatus.failed,
+      AqliEdgeTaskStatus.cancelled,
+      AqliEdgeTaskStatus.rejected,
+    }.contains(status);
+  }
 }
 
