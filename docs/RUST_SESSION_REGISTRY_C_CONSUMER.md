@@ -12,11 +12,11 @@ The consumer exercises:
 - capacity exhaustion with output pointers reset to null/zero;
 - lease acquisition and release;
 - close/drain and rejection of a stale handle;
-- a pthread-based close race proving that new leases are rejected and close waits for an already-held lease to be released.
+- a pthread-based close race proving that new leases are rejected and close waits for an already-held lease to be released;\n- eight C worker threads executing 2,000 callbacks through `with_operation`, asserting that callbacks for one session never overlap.
 
 This validates the host C ABI and static-library link. It does not validate
 Android/iOS target linking, production C runtime adoption, backend adapters,
-or native inference runtime thread safety.
+or native inference runtime thread safety. The operation test validates the registry's per-session mutex through the C ABI, not backend-specific reentrancy or shared-cache safety.
 Registry destruction still requires the caller
 to stop and join all users first.
 
