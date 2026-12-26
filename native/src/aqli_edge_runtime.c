@@ -12,6 +12,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
+#include <stdatomic.h>
 #include <pthread.h>
 #include <dirent.h>
 #include <dlfcn.h>
