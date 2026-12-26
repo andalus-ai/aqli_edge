@@ -2,6 +2,15 @@
 
 Flutter plugin surface for running Aqli on mobile and edge devices.
 
+## Capability contract
+
+The plugin ships a versioned capability manifest at
+`assets/aqli_edge_capability.json`. Schema v2 keeps model requirements
+separate from runtime readiness and preserves schema v1 parsing for migration.
+Legacy feature flags never imply that an operation is runnable or verified.
+See [Capability contract](docs/CAPABILITY_CONTRACT.md) for readiness semantics,
+backend priorities, and model-family requirements.
+
 ## Runtime relationship
 
 `aqli_edge` is the mobile edge runtime path for Aqli. It is not an

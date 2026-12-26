@@ -88,7 +88,7 @@ class MethodChannelAqliEdge extends AqliEdgePlatform {
         'getNativeRuntimeInfo',
       );
       if (info == null) {
-        return _loadBundledBuildInfoWithFfiDelegates();
+        return await _loadBundledBuildInfoWithFfiDelegates();
       }
       final bundled = await _loadBundledBuildInfoMap();
       final mergedInfo = {...?bundled, ...info};
@@ -101,7 +101,7 @@ class MethodChannelAqliEdge extends AqliEdgePlatform {
       }
       return AqliEdgeNativeRuntimeInfo.fromMap({...mergedInfo});
     } on MissingPluginException {
-      return _loadBundledBuildInfoWithFfiDelegates();
+      return await _loadBundledBuildInfoWithFfiDelegates();
     }
   }
 

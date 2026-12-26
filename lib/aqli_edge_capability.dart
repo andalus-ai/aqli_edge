@@ -133,10 +133,39 @@ class AqliEdgeCapabilityManifest {
     }
 
     final formats = _mapList(map['formats'], 'formats');
-    final backends = _mapList(map['backends'], 'backends')
+    final backendMaps = _mapList(map['backends'], 'backends');
+    for (final backendMap in backendMaps) {
+      _allowKeys(backendMap, const {
+        'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
+      }, 'backend');
+      _requireOneOf(backendMap, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
+      const accelerators = {
+        'cpu', 'gpu', 'npu', 'nnapi', 'coreml', 'metal', 'xnnpack',
+      };
+      for (final accelerator in _stringList(backendMap['accelerators'], 'accelerators')) {
+        if (!accelerators.contains(accelerator)) {
+          throw FormatException('Unsupported accelerator: $accelerator');
+        }
+      }
+    }
+    final backends = backendMaps
         .map(AqliEdgeBackendCapability.fromMap)
         .toList(growable: false);
-    final operations = _mapList(map['operations'], 'operations')
+    final operationMaps = _mapList(map['operations'], 'operations');
+    const operationIds = {
+      'text-generation', 'function-calling', 'speech-to-text', 'text-to-speech',
+      'streaming-asr', 'streaming-tts', 'vad', 'vision', 'embeddings',
+      'image-segmentation', 'multimodal',
+    };
+    for (final operationMap in operationMaps) {
+      _allowKeys(operationMap, const {
+        'id', 'declared', 'available', 'compatible', 'runnable', 'verified',
+        'offline', 'streaming', 'backend', 'modelIds', 'reason',
+      }, 'operation');
+      _requireOneOf(operationMap, 'id', operationIds);
+      _stringList(operationMap['modelIds'], 'operation.modelIds');
+    }
+    final operations = operationMaps
         .map(AqliEdgeOperationCapability.fromMap)
         .toList(growable: false);
     final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
@@ -150,36 +179,10 @@ class AqliEdgeCapabilityManifest {
       _requireOneOf(format, 'policy', const {'execution-priority', 'import-only', 'deferred'});
       _stringList(format['extensions'], 'format.extensions');
     }
-    for (final backend in backends) {
-      _requireOneOf(backend, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
-      _allowKeys(backend, const {
-        'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
-      }, 'backend');
-      const accelerators = {
-        'cpu', 'gpu', 'npu', 'nnapi', 'coreml', 'metal', 'xnnpack',
-      };
-      for (final accelerator in backend.accelerators) {
-        if (!accelerators.contains(accelerator)) {
-          throw FormatException('Unsupported accelerator: $accelerator');
-        }
-      }
-    }
-    const operationIds = {
-      'text-generation', 'function-calling', 'speech-to-text', 'text-to-speech',
-      'streaming-asr', 'streaming-tts', 'vad', 'vision', 'embeddings',
-      'image-segmentation', 'multimodal',
-    };
     for (final operation in operations) {
       if (!operationIds.contains(operation.id)) {
         throw FormatException('Unsupported operation id: ${operation.id}');
       }
-    }
-    for (final operationMap in _mapList(map['operations'], 'operations')) {
-      _allowKeys(operationMap, const {
-        'id', 'declared', 'available', 'compatible', 'runnable', 'verified',
-        'offline', 'streaming', 'backend', 'modelIds', 'reason',
-      }, 'operation');
-      _stringList(operationMap['modelIds'], 'operation.modelIds');
     }
     for (final artifact in artifacts) {
       _allowKeys(artifact, const {'id', 'packaged', 'sha256', 'relativePath'}, 'artifact');
