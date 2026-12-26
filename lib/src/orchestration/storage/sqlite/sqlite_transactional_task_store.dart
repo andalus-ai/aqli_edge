@@ -149,8 +149,8 @@ final class AqliEdgeSqliteTransactionalTaskStore
         limit: 1,
       );
       if (snapshotRows.isEmpty ||
-          (snapshotRows.single['expires_at_us']! as int) <=
-              _micros(command.queuedAt)) {
+          (snapshotRows.single['captured_at_us']! as int) > _micros(command.queuedAt) ||
+          (snapshotRows.single['expires_at_us']! as int) <= _micros(command.queuedAt)) {
         return AqliEdgeQueueResult(
           disposition: AqliEdgeQueueDisposition.capacitySnapshotStale,
           version: version,
@@ -291,14 +291,19 @@ final class AqliEdgeSqliteTransactionalTaskStore
         AqliEdgeTaskStatus.planned,
         AqliEdgeTaskStatus.queued,
       ];
+      const previousStatuses = [
+        AqliEdgeTaskStatus.accepted,
+        AqliEdgeTaskStatus.validated,
+        AqliEdgeTaskStatus.planned,
+      ];
       for (var index = 0; index < transitions.length; index++) {
         final nextVersion = version + index + 1;
         final status = transitions[index];
         final updated = await txn.update(
           'tasks',
           {'status': status.name, 'version': nextVersion, 'updated_at_us': timestamp},
-          where: "task_id = ? AND version = ? AND status = 'accepted'",
-          whereArgs: [command.taskId.value, version + index],
+          where: 'task_id = ? AND version = ? AND status = ?',
+          whereArgs: [command.taskId.value, version + index, previousStatuses[index].name],
         );
         if (updated != 1) {
           throw StateError('Task changed while its queue transaction held the write lock');
