@@ -53,8 +53,8 @@ final class AqliEdgePipelineStage {
 final class AqliEdgePipelineRequest {
   AqliEdgePipelineRequest({
     required this.taskId,
-    required this.stages,
-    required this.edges,
+    required List<AqliEdgePipelineStage> stages,
+    required List<AqliEdgePipelineEdge> edges,
     required this.input,
     required this.inputContract,
     required this.entryStage,
