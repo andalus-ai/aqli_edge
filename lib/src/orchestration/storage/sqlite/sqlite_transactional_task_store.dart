@@ -33,7 +33,7 @@ final class AqliEdgeSqliteTransactionalTaskStore
         final record = existing.single;
         final existingTaskId = record['task_id']! as String;
         final fingerprint = record['request_fingerprint_sha256']! as String;
-        if (fingerprint != command.requestFingerprint ||
+        if (fingerprint != command.requestFingerprint.toLowerCase() ||
             existingTaskId != command.request.taskId.value) {
           return AqliEdgeAcceptanceResult(
             disposition: AqliEdgeAcceptanceDisposition.conflict,
@@ -131,9 +131,19 @@ final class AqliEdgeSqliteTransactionalTaskStore
       if (version != command.expectedTaskVersion ||
           task['status'] != AqliEdgeTaskStatus.accepted.name) {
         if (task['status'] == AqliEdgeTaskStatus.queued.name) {
+          final reservations = await txn.query(
+            'resource_reservations',
+            columns: ['reservation_id'],
+            where: 'task_id = ? AND state = \'held\'',
+            whereArgs: [command.taskId.value],
+            limit: 1,
+          );
           return AqliEdgeQueueResult(
             disposition: AqliEdgeQueueDisposition.alreadyQueued,
             version: version,
+            reservationId: reservations.isEmpty
+                ? null
+                : reservations.single['reservation_id'] as String,
           );
         }
         return AqliEdgeQueueResult(
