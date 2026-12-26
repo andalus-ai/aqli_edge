@@ -53,7 +53,7 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
         },
       );
       _active = true;
-    _format = request.format;
+      _format = request.format;
     } on PlatformException catch (error) {
       throw _mapPlatformError(error);
     }
@@ -147,6 +147,8 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
     final code = switch (error.code) {
       'AQLI_EDGE_AUDIO_PERMISSION_DENIED' =>
         AqliEdgeAudioErrorCode.permissionDenied,
+      'AQLI_EDGE_AUDIO_PERMISSION_RESTRICTED' =>
+        AqliEdgeAudioErrorCode.permissionRestricted,
       'AQLI_EDGE_AUDIO_UNSUPPORTED_FORMAT' =>
         AqliEdgeAudioErrorCode.unsupportedFormat,
       'AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE' =>
