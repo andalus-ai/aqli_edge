@@ -8,10 +8,12 @@ class _FakeAudioAdapter implements AqliEdgeAudioAdapter {
   final controller = StreamController<AqliEdgeAudioFrame>();
   int starts = 0;
   int stops = 0;
+  bool failStart = false;
 
   @override
   Future<Stream<AqliEdgeAudioFrame>> startCapture(AqliEdgeAudioCaptureRequest request) async {
     starts++;
+    if (failStart) throw StateError('simulated native startup failure');
     return controller.stream;
   }
 
@@ -105,6 +107,22 @@ void main() {
     await coordinator.dispose();
     expect(next.state, AqliEdgeAudioSessionState.stopped);
     expect(adapter.stops, 2);
+    await adapter.controller.close();
+  });
+
+  test('failed startup rolls back native resources and releases ownership', () async {
+    final adapter = _FakeAudioAdapter()..failStart = true;
+    final coordinator = AqliEdgeAudioCoordinator(adapter);
+    await expectLater(
+      coordinator.startCapture(const AqliEdgeAudioCaptureRequest()),
+      throwsStateError,
+    );
+    expect(adapter.starts, 1);
+    expect(adapter.stops, 1);
+    adapter.failStart = false;
+    final recovered = await coordinator.startCapture(const AqliEdgeAudioCaptureRequest());
+    expect(recovered.state, AqliEdgeAudioSessionState.recording);
+    await coordinator.dispose();
     await adapter.controller.close();
   });
 
