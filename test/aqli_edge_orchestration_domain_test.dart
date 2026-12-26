@@ -33,7 +33,7 @@ AqliEdgePipelineRequest pipeline({
         outputContract: AqliEdgeContractId('text.transcript.v1'),
       ),
     ],
-    edges: edges ?? const [
+    edges: edges ?? [
       AqliEdgePipelineEdge(
         fromStage: AqliEdgeStageId('capture'),
         toStage: AqliEdgeStageId('transcribe'),
@@ -72,7 +72,7 @@ void main() {
     });
 
     test('rejects contract mismatch across an edge', () {
-      final request = pipeline(edges: const [
+      final request = pipeline(edges: [
         AqliEdgePipelineEdge(
           fromStage: AqliEdgeStageId('capture'),
           toStage: AqliEdgeStageId('transcribe'),
