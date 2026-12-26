@@ -120,17 +120,10 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
   @override
   Future<void> stopCapture() async {
     if (!_active) return;
+    await _channel.invokeMethod<void>('audioStopCapture');
     _active = false;
     _pendingFrame = null;
-    try {
-      await _channel.invokeMethod<void>('audioStopCapture');
-    } on PlatformException {
-      // Preserve idempotent cleanup; the coordinator reports stop failures
-      // through its lifecycle path when the platform call is made directly.
-      rethrow;
-    } finally {
-      _format = null;
-    }
+    _format = null;
   }
 
   AqliEdgeAudioException _mapPlatformError(PlatformException error) {
