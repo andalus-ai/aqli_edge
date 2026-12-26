@@ -80,6 +80,14 @@ val usePrebuiltRuntime = !buildSourceRuntime &&
         "aqliEdgeUsePrebuiltRuntime",
         "AQLI_EDGE_USE_PREBUILT_RUNTIME"
     ) ?: hasPackagedNativeLibrary(androidNativeLibraryFileName))
+val enableLiteRtDependency = providerBoolean(
+    "aqliEdgeEnableLiteRtRuntime",
+    "AQLI_EDGE_ENABLE_LITERT_RUNTIME"
+) ?: false
+val enableOnnxDependency = providerBoolean(
+    "aqliEdgeEnableOnnxRuntime",
+    "AQLI_EDGE_ENABLE_ONNX_RUNTIME"
+) ?: false
 
 fun flutterSdkRoot(): File? {
     val propertyFiles = listOf(
@@ -218,9 +226,9 @@ android {
                 cmake {
                     cppFlags += listOf("-std=c++17")
                     arguments += listOf(
-                        "-DAQLI_EDGE_ENABLE_LITERT_RUNTIME=${cmakeBoolean("aqliEdgeEnableLiteRtRuntime", "AQLI_EDGE_ENABLE_LITERT_RUNTIME", hasPackagedNativeLibrary("libLiteRt.so"))}",
+                        "-DAQLI_EDGE_ENABLE_LITERT_RUNTIME=${if (enableLiteRtDependency || hasPackagedNativeLibrary("libLiteRt.so")) "ON" else "OFF"}",
                         "-DAQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION=${cmakeBoolean("aqliEdgeEnableLiteRtTextGeneration", "AQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION")}",
-                        "-DAQLI_EDGE_ENABLE_ONNX_RUNTIME=${cmakeBoolean("aqliEdgeEnableOnnxRuntime", "AQLI_EDGE_ENABLE_ONNX_RUNTIME", hasPackagedNativeLibrary("libonnxruntime.so"))}",
+                        "-DAQLI_EDGE_ENABLE_ONNX_RUNTIME=${if (enableOnnxDependency || hasPackagedNativeLibrary("libonnxruntime.so")) "ON" else "OFF"}",
                         "-DAQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION=${cmakeBoolean("aqliEdgeEnableOnnxTextGeneration", "AQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION")}"
                     )
                 }
@@ -267,6 +275,16 @@ dependencies {
     }
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     testImplementation("org.mockito:mockito-core:5.0.0")
+
+    // Runtime AARs are opt-in to keep the default plugin footprint small.
+    // These dependencies package their native libraries into consuming apps;
+    // they do not by themselves prove that an operation adapter is runnable.
+    if (enableLiteRtDependency) {
+        implementation(libs.litert.android)
+    }
+    if (enableOnnxDependency) {
+        implementation(libs.onnxruntime.android)
+    }
 }
 
 val verifyDebugNativeExports = tasks.register("verifyDebugNativeExports") {
