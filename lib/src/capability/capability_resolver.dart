@@ -1,4 +1,4 @@
-import '../..//aqli_edge_capability.dart' as capability;
+import '../../aqli_edge_capability.dart' as capability;
 
 enum AqliEdgeCandidateStatus {
   declared,
@@ -141,9 +141,13 @@ class AqliEdgeCapabilityResolver {
     for (final model in models) {
       final modelId = model['id'] as String;
       final backendId = model['runtime'] as String;
-      final backend = snapshot.manifest.backends
-          .where((item) => item.id == backendId)
-          .firstOrNull;
+      capability.AqliEdgeBackendCapability? backend;
+      for (final item in snapshot.manifest.backends) {
+        if (item.id == backendId) {
+          backend = item;
+          break;
+        }
+      }
       final installed = snapshot.installedModelIds.contains(modelId);
       final targetAbis = snapshot.manifest.target['abis'];
       final compatible = snapshot.manifest.target['platform'] ==
