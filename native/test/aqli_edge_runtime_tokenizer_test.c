@@ -3536,7 +3536,12 @@ int main(void) {
   if (!test_resolve_generation_stop_token_ids_from_model_sidecar()) {
     return 1;
   }
-#if !defined(_WIN32)\n  if (!test_model_inspection_cache_concurrent_snapshots()) {\n    return 1;\n  }\n#endif\n  if (!test_model_inspection_cache_invalidates_generation_config_sidecar()) {
+#if !defined(_WIN32)
+  if (!test_model_inspection_cache_concurrent_snapshots()) {
+    return 1;
+  }
+#endif
+  if (!test_model_inspection_cache_invalidates_generation_config_sidecar()) {
     return 1;
   }
   if (!test_model_inspection_cache_invalidates_tokenizer_special_sidecar()) {
