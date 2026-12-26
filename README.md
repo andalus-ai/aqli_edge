@@ -102,3 +102,6 @@ build and verification produce evidence. See
 See [Native model session lifecycle](docs/NATIVE_MODEL_SESSION_LIFECYCLE.md) for handle ownership, bounded capacity, and lifecycle test coverage.
 
 The staged Rust runtime migration starts with the backend-neutral [session registry](docs/RUST_MIGRATION_SESSION_REGISTRY.md).
+
+
+The isolated Rust registry now has a panic-contained, opaque C ABI contract; it is not linked into the production C runtime yet. See [Rust session registry C ABI](docs/RUST_SESSION_REGISTRY_C_ABI.md).

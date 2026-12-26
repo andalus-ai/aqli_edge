@@ -24,8 +24,10 @@ Keeping it backend-neutral avoids coupling lifecycle policy to LiteRT or ONNX.
 1. **Registry crate (this change):** isolated Rust implementation and unit
    tests for reservation rollback, capacity, stale handles, leases, close
    draining, and per-session isolation.
-2. **FFI boundary:** define opaque C-compatible handles and status codes;
-   contain panics; never expose Rust-owned pointers; test ABI layout.
+2. **FFI boundary:** implemented as an isolated static-library crate with
+   opaque context/reservation/lease pointers, fixed-width status codes, panic
+   containment, and a documented ownership contract. C consumers must still
+   be compiled and Android/iOS linking verified before runtime adoption.
 3. **C runtime adoption:** replace only slot lookup/lifecycle coordination.
    Keep existing C backend adapters and callback ABI until separately audited.
 4. **Cache ownership:** migrate shared caches one at a time only after each
