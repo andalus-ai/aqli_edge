@@ -117,16 +117,13 @@ void main() {
     expect(onlineOnly.isRunnable, isFalse);
   });
 
-  test('allows inspection without requiring installation', () {
+  test('installation is always required for a runnable candidate', () {
     final result = resolver.resolve(
       snapshot: snapshot(installed: const {}),
-      request: const AqliEdgeCapabilityRequest(
-        operationId: 'embeddings',
-        requireInstalledModel: false,
-      ),
+      request: const AqliEdgeCapabilityRequest(operationId: 'embeddings'),
     );
-    expect(result.isRunnable, isTrue);
-    expect(result.selected?.installed, isFalse);
+    expect(result.isRunnable, isFalse);
+    expect(result.candidates.single.installed, isFalse);
   });
 
   test('fails closed for unknown operations', () {
