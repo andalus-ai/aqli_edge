@@ -123,6 +123,15 @@ void main() {
     );
   });
 
+  test('schema v1 rejects a v2 model registry field', () {
+    final manifestJson = sample(version: 1);
+    manifestJson['models'] = <Map<String, Object?>>[];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
   test('schema v2 accepts an explicit model requirement registry', () {
     final manifestJson = sample(version: 2, runnable: false, available: false,
         compatible: false, backend: null);
