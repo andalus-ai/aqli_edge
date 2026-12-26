@@ -1,5 +1,5 @@
 name: aqli_edge
-description: "Flutter bridge for Aqli native mobile and edge runtimes."
+description: "Independent offline-first Flutter runtime for LiteRT and ONNX on mobile and edge devices."
 version: 0.0.1
 publish_to: none
 

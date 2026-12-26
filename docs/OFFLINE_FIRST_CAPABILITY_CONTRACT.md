@@ -14,8 +14,11 @@ be conflated:
    runnable, and verified for one platform/ABI.
 
 The JSON Schema in `assets/aqli_edge_capability.schema.json` defines the
-contract. The Aqli builder is the authority that generates manifests for each
-target. Hand-edited or stale generated manifests must not be treated as proof
+contract. Schema v1 remains readable for existing generated manifests. Schema
+v2 adds an explicit model requirement registry (model family, executable
+format/runtime, supported operations, and optional input/output preprocessing
+contracts); v2 manifests must include that registry. The Aqli builder is the
+authority that generates manifests for each target. Hand-edited or stale generated manifests must not be treated as proof
 of runtime capability.
 
 ## Mobile/edge priorities
@@ -24,8 +27,6 @@ of runtime capability.
 |---|---|---|
 | LiteRT | Execution priority | Primary mobile/edge model path |
 | ONNX | Execution priority | Additional model coverage |
-| Safetensors | Import-only | Not an inference runtime; require an explicit, validated conversion path before execution |
-| GGUF | Deferred | Excluded from the initial mobile execution profile |
 
 LiteRT-LM is a distinct generative-model execution integration. Do not infer
 LiteRT-LM availability from the presence of a generic LiteRT delegate.
@@ -53,6 +54,18 @@ A linked library is not equivalent to a packaged library. A packaged library
 is not equivalent to a runnable operation. A Dart request type is not evidence
 of native implementation.
 
+## Native packaging evidence
+
+Native providers must report linkage and packaging independently:
+
+- Android checks the installed app's native-library directory for the exact backend shared library (`libLiteRt.so` or `libonnxruntime.so`). The plugin's own JNI runtime library does not count as either backend artifact.
+- iOS checks the installed app's embedded Frameworks bundle for a readable LiteRT framework executable. ONNX Runtime and LiteRT-LM remain un-packaged until their own app-bundle artifacts are present.
+- A backend is `available` only when it is both linked and packaged.
+- A linked-but-unpackaged backend must include a diagnostic reason and must not make an operation runnable.
+- Packaging evidence does not prove model compatibility, successful inference, verification, or offline execution.
+
+These checks intentionally fail closed. Build-time declarations and host linkage are not substitutes for inspecting the installed application bundle.
+
 ## Offline-first invariants
 
 - No network access is required after model provisioning.
@@ -69,7 +82,7 @@ of native implementation.
 
 ## Builder responsibilities
 
-The Aqli builder must:
+The `aqli_edge` builder must:
 
 1. Generate a manifest per target platform and ABI.
 2. Derive backend linkage and packaging from inspected build outputs.
@@ -79,7 +92,7 @@ The Aqli builder must:
 5. Fail verification when a required operation is advertised as runnable
    without its adapter, runtime dependencies or required artifacts.
 6. Preserve legacy `aqli_edge_profile.json` loading during schema migration.
-7. Keep Safetensors import-only and GGUF deferred in the default mobile profile.
+7. Reject formats other than LiteRT and ONNX from the mobile model lifecycle.
 8. Distinguish generic LiteRT from LiteRT-LM.
 
 ## Compatibility and migration
@@ -100,8 +113,8 @@ manifest carries the stronger execution contract.
   artifacts.
 - Verify every runnable operation against a registered native adapter.
 - Verify model/operation/backend compatibility.
-- Verify Safetensors is not treated as directly executable.
-- Verify GGUF is absent from the default mobile execution profile.
+- Verify only LiteRT and ONNX are accepted by the mobile model lifecycle.
+- Verify build and release workflows run without checking out the broader AQLI repository.
 - Verify host-specific absolute paths are not emitted.
 - Run existing profile parser and native runtime compatibility tests.
 - Run an airplane-mode test for each operation marked `offline: true`.

@@ -1,7 +1,20 @@
 {
   "runtimeTarget": "mobile",
-  "pluginPath": "mobile/aqli_edge",
-  "modelFormats": ["gguf", "litert", "onnx", "safetensor"],
-  "mobileFeatures": ["text", "speech-to-text", "vision"],
-  "modelSidecarFiles": ["tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "generation_config.json", "config.json"]
+  "pluginPath": ".",
+  "modelFormats": [
+    "litert",
+    "onnx"
+  ],
+  "mobileFeatures": [
+    "text",
+    "speech-to-text",
+    "vision"
+  ],
+  "modelSidecarFiles": [
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "generation_config.json",
+    "config.json"
+  ]
 }
