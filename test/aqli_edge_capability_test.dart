@@ -154,6 +154,23 @@ void main() {
     );
   });
 
+  test('schema v2 rejects mismatched model format and runtime', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'invalid-runtime',
+        'family': 'example',
+        'format': 'onnx',
+        'runtime': 'litert',
+        'operations': ['embeddings'],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
   test('schema v2 rejects unsupported model execution formats', () {
     final manifestJson = sample(version: 2);
     manifestJson['models'] = [
