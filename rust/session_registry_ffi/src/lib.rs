@@ -5,6 +5,7 @@
 //! calls before destroying a registry context.
 
 use aqli_edge_session_registry::{Lease, RegistryError, Reservation, SessionRegistry};
+use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 pub const AQLI_EDGE_REGISTRY_OK: u32 = 0;
@@ -193,6 +194,26 @@ pub unsafe extern "C" fn aqli_edge_registry_release(lease: *mut AqliEdgeLease) -
         // SAFETY: token must be a live value returned by acquire and not consumed.
         unsafe { drop(Box::from_raw(lease)) };
         AQLI_EDGE_REGISTRY_OK
+    })
+}
+
+/// Run a C operation while holding this session's Rust operation mutex.
+/// The callback must not re-enter this lock or synchronously close this session.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn aqli_edge_registry_with_operation(
+    lease: *const AqliEdgeLease,
+    callback: Option<unsafe extern "C" fn(*mut c_void) -> u32>,
+    user_data: *mut c_void,
+) -> u32 {
+    guarded(|| {
+        if lease.is_null() || callback.is_none() {
+            return AQLI_EDGE_REGISTRY_INVALID_ARGUMENT;
+        }
+        // SAFETY: lease and callback context remain valid until this synchronous call returns.
+        let lease = unsafe { &*lease };
+        let _operation = lease._inner.lock_operation();
+        // SAFETY: callback was checked and caller guarantees its C ABI contract.
+        unsafe { callback.expect("checked callback")(user_data) }
     })
 }
 
