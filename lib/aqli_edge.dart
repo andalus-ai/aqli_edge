@@ -5,6 +5,7 @@ import 'aqli_edge_profile.dart';
 export 'aqli_edge_bundle_audit.dart';
 export 'aqli_edge_profile.dart';
 export 'aqli_edge_capability.dart';
+export 'aqli_edge_audio.dart';
 
 class AqliEdgeRuntimeException implements Exception {
   const AqliEdgeRuntimeException(this.message, this.info);

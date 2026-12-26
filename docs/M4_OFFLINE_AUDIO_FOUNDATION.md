@@ -112,6 +112,39 @@ simultaneous capture and playback.
 - Tests must prove capture/playback and imported-file processing need no network.
   Microphone tests may require physical-device runners.
 
+
+
+## Reliability and transaction semantics
+
+Audio capture is a volatile real-time stream, not a database transaction. Do
+not claim literal ACID durability for microphone frames. Apply the useful
+transactional properties to lifecycle and resource ownership:
+
+- **Atomicity:** session startup either reaches recording with all required
+  resources acquired, or rolls back partial acquisition and reports failure.
+  Stop/cancel is a single terminal transition; native resources are released
+  even when cleanup reports an error.
+- **Consistency:** every emitted frame matches the negotiated format, frame
+  alignment, monotonic sequence/timestamp rules and configured size limits.
+  Invalid frames fail closed; gaps are explicit events, never silently hidden.
+- **Isolation:** one coordinator owns at most one active capture session unless
+  a future multi-session policy explicitly models device sharing. Platform
+  adapters serialize access to exclusive hardware resources and prevent
+  callbacks from a prior session leaking into a later one.
+- **Durability:** transient capture is intentionally non-durable. If an
+  application requests recording persistence, it must use a separate explicit
+  recording transaction: write to a temporary app-owned file, flush and
+  validate metadata/checksum, then atomically publish/rename; interruption or
+  failure leaves no apparently complete recording. Persistence is not part
+  of the default capture API.
+
+Lifecycle operations must be linearizable: concurrent start/stop/cancel/dispose
+calls have one observable order, repeated terminal calls are idempotent, and
+failure cannot leave the coordinator permanently marked busy. Adapter
+contracts must define ownership transfer, cancellation completion, bounded
+queues and cleanup guarantees. No frame may be delivered after the session
+has reached a terminal state.
+
 ## Error model
 
 Use stable categories: permission denied/restricted, unsupported format,
