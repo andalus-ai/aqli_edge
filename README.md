@@ -108,3 +108,4 @@ The isolated Rust registry now has a panic-contained, opaque C ABI contract; it 
 
 
 The isolated Rust session registry has dedicated [Android and iOS static-library build checks](docs/RUST_SESSION_REGISTRY_MOBILE_BUILDS.md); these builds do not yet integrate it into the app runtime.
+The Rust registry's public C ABI is exercised by a compiled [C consumer smoke test](docs/RUST_SESSION_REGISTRY_C_CONSUMER.md).
