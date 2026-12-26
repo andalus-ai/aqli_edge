@@ -183,8 +183,9 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
     });
   }
 
-  /// Requests cooperative cancellation. The worker observes the durable flag
-  /// and commits the terminal cancellation together with reservation release.
+  /// Requests cancellation, terminalizing work that has not acquired a lease.
+  /// Running work observes the durable flag and commits cancellation itself.
+  @override
   Future<bool> requestCancellation({
     required AqliEdgeTaskId taskId,
     required DateTime requestedAt,
@@ -510,7 +511,7 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
       'WHERE t.task_id = ?',
       [lease.taskId.value],
     );
-    if (rows.isEmpty) return _LeaseState.terminal;
+    if (rows.isEmpty) return _LeaseState.missing;
     final row = rows.single;
     final status = row['status'] as String;
     if (const {
