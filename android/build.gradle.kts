@@ -226,9 +226,9 @@ android {
                 cmake {
                     cppFlags += listOf("-std=c++17")
                     arguments += listOf(
-                        "-DAQLI_EDGE_ENABLE_LITERT_RUNTIME=${cmakeBoolean("aqliEdgeEnableLiteRtRuntime", "AQLI_EDGE_ENABLE_LITERT_RUNTIME", hasPackagedNativeLibrary("libLiteRt.so"))}",
+                        "-DAQLI_EDGE_ENABLE_LITERT_RUNTIME=${cmakeBoolean("aqliEdgeRuntimeLiteRtLinked", "AQLI_EDGE_RUNTIME_LITERT_LINKED", hasPackagedNativeLibrary("libLiteRt.so"))}",
                         "-DAQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION=${cmakeBoolean("aqliEdgeEnableLiteRtTextGeneration", "AQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION")}",
-                        "-DAQLI_EDGE_ENABLE_ONNX_RUNTIME=${cmakeBoolean("aqliEdgeEnableOnnxRuntime", "AQLI_EDGE_ENABLE_ONNX_RUNTIME", hasPackagedNativeLibrary("libonnxruntime.so"))}",
+                        "-DAQLI_EDGE_ENABLE_ONNX_RUNTIME=${cmakeBoolean("aqliEdgeRuntimeOnnxLinked", "AQLI_EDGE_RUNTIME_ONNX_LINKED", hasPackagedNativeLibrary("libonnxruntime.so"))}",
                         "-DAQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION=${cmakeBoolean("aqliEdgeEnableOnnxTextGeneration", "AQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION")}"
                     )
                 }
