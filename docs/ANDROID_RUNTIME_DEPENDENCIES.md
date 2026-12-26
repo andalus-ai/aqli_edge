@@ -38,8 +38,13 @@ Equivalent environment variables are available:
 ## Evidence boundary
 
 Resolving an AAR and packaging its native libraries is only dependency
-provisioning. It does **not** mean AQLI Edge's C bridge has loaded the backend,
-that a model is compatible, or that any operation is runnable.
+provisioning. The dependency-selection properties above do not set the C
+bridge linkage-evidence properties. Those are separate:
+`aqliEdgeRuntimeLiteRtLinked` / `AQLI_EDGE_RUNTIME_LITERT_LINKED` and
+`aqliEdgeRuntimeOnnxLinked` / `AQLI_EDGE_RUNTIME_ONNX_LINKED`. They must only be
+set by verified native packaging evidence. Dependency selection does **not**
+mean AQLI Edge's C bridge has loaded the backend, that a model is compatible,
+or that any operation is runnable.
 
 The C bridge's linked state remains separately gated by verified native
 libraries in its configured packaging path. Do not set the text-generation
