@@ -11,11 +11,11 @@ The consumer exercises:
 - reservation publication and stable handle return;
 - capacity exhaustion with output pointers reset to null/zero;
 - lease acquisition and release;
-- close/drain and rejection of a stale handle.
+- close/drain and rejection of a stale handle;\n- a pthread-based close race proving that new leases are rejected and close waits for an already-held lease to be released.
 
 This validates the host C ABI and static-library link. It does not validate
 Android/iOS target linking, production C runtime adoption, backend adapters,
-or concurrent destruction. Registry destruction still requires the caller
+or native inference runtime thread safety. Registry destruction still requires the caller
 to stop and join all users first.
 
 Reproduce locally on a host with Rust and a C11 compiler:
