@@ -55,7 +55,7 @@ cargo clippy --manifest-path rust/session_registry_ffi/Cargo.toml --all-targets 
 cargo build --manifest-path rust/session_registry_ffi/Cargo.toml --release
 ```
 
-The crate workflow validates the Rust ABI wrapper on the host. Android/iOS
-static-library linking and a compiled C consumer smoke test are separate gates
-before production integration. No CMake or Flutter target links this library
-yet.
+The workflow validates the Rust ABI wrapper and compiles/runs a standalone C
+consumer against the host static library. Android/iOS static-library linking
+remains a separate gate before production integration. No CMake or Flutter
+target links this library yet.

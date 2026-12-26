@@ -6,6 +6,8 @@ on:
       - "rust/session_registry/**"
       - "rust/session_registry_ffi/**"
       - "native/include/aqli_edge_session_registry_ffi.h"
+      - "native/test/aqli_edge_session_registry_ffi_c_test.c"
+      - "docs/RUST_SESSION_REGISTRY_C_CONSUMER.md"
       - "docs/RUST_SESSION_REGISTRY_C_ABI.md"
       - "docs/RUST_MIGRATION_SESSION_REGISTRY.md"
       - ".github/workflows/rust-session-registry.yml"
@@ -13,6 +15,10 @@ on:
     branches: [main]
     paths:
       - "rust/session_registry/**"
+      - "rust/session_registry_ffi/**"
+      - "native/include/aqli_edge_session_registry_ffi.h"
+      - "native/test/aqli_edge_session_registry_ffi_c_test.c"
+      - "docs/RUST_SESSION_REGISTRY_C_CONSUMER.md"
       - ".github/workflows/rust-session-registry.yml"
 
 permissions:
@@ -34,3 +40,13 @@ jobs:
         run: cargo clippy --manifest-path rust/session_registry/Cargo.toml --all-targets -- -D warnings
       - name: Lint C ABI wrapper
         run: cargo clippy --manifest-path rust/session_registry_ffi/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build Rust static library for C consumer
+        run: cargo build --manifest-path rust/session_registry_ffi/Cargo.toml
+      - name: Compile and run C ABI consumer
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -I native/include native/test/aqli_edge_session_registry_ffi_c_test.c \
+            target/debug/libaqli_edge_session_registry_ffi.a \
+            -ldl -lpthread -lm -o /tmp/aqli_edge_session_registry_ffi_c_test
+          /tmp/aqli_edge_session_registry_ffi_c_test
