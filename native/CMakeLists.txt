@@ -11,6 +11,9 @@ option(AQLI_EDGE_ENABLE_ONNX_TEXT_GENERATION "Enable runnable ONNX text generati
 
 add_library(aqli_edge_runtime SHARED src/aqli_edge_runtime.c)
 
+find_package(Threads REQUIRED)
+target_link_libraries(aqli_edge_runtime PRIVATE Threads::Threads)
+
 target_include_directories(aqli_edge_runtime PUBLIC include)
 if(AQLI_EDGE_GENERATED_INCLUDE_DIR)
     target_include_directories(aqli_edge_runtime PUBLIC ${AQLI_EDGE_GENERATED_INCLUDE_DIR})
