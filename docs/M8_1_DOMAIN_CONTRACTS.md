@@ -19,6 +19,7 @@ must remain behind later adapter interfaces.
   handle, status and lifecycle events.
 - **Errors:** stable error codes with task/stage context and retryability.
 - **Cancellation:** monotonic, cooperative and idempotent.
+- **Lifecycle:** a pure state machine defines legal forward transitions and terminal states; persistence must enforce transitions atomically.
 - **Validation:** deterministic DAG, endpoint, reachability and contract checks.
 
 Collections are defensively copied. Domain objects do not retain caller-owned
@@ -119,7 +120,8 @@ Optionality governs failure policy, not whether a stage may be silently orphaned
 
 ## Acceptance coverage
 
-The M8.1 tests cover valid DAGs, duplicate stages, contract mismatch, cycles,
+The M8.1 tests cover legal and illegal task-state transitions, terminal-state
+reopening, valid DAGs, duplicate stages, contract mismatch, cycles,
 unreachable stages, atomic-mode fail-closed behavior, compensation requirements,
 typed validation errors, defensive copying, cancellation idempotency, event
 validation and payload digest validation.
