@@ -65,6 +65,12 @@ dependencies must be supplied through explicit, version-pinned platform
 integration and are reported as unavailable until linkage, packaging, model
 compatibility, and operation verification have been established.
 
+Android dependency pins are maintained in `android/gradle/libs.versions.toml`.
+They can be opted into with `-PaqliEdgeEnableLiteRtRuntime=true` and/or
+`-PaqliEdgeEnableOnnxRuntime=true`. Resolving those AARs is dependency
+provisioning only; it does not make an operation runnable. See
+[Android runtime dependencies](docs/ANDROID_RUNTIME_DEPENDENCIES.md).
+
 For Flutter/Dart validation:
 
 ```bash
