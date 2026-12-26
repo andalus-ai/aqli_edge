@@ -24,8 +24,8 @@ final class AqliEdgePipelineStage {
     this.required = true,
     this.streaming = false,
     this.compensationOperationId,
-    this.configuration = const {},
-  }) {
+    Map<String, Object> configuration = const {},
+  }) : configuration = Map.unmodifiable(configuration) {
     for (final entry in configuration.entries) {
       if (entry.key.trim().isEmpty ||
           (entry.value is! String && entry.value is! num && entry.value is! bool)) {
@@ -54,6 +54,7 @@ final class AqliEdgePipelineRequest {
     required this.stages,
     required this.edges,
     required this.input,
+    required this.inputContract,
     required this.entryStage,
     required this.outputStage,
     this.constraints = const AqliEdgeTaskConstraints(),
@@ -70,6 +71,7 @@ final class AqliEdgePipelineRequest {
   final List<AqliEdgePipelineStage> stages;
   final List<AqliEdgePipelineEdge> edges;
   final AqliEdgePayloadRef input;
+  final AqliEdgeContractId inputContract;
   final AqliEdgeStageId entryStage;
   final AqliEdgeStageId outputStage;
   final AqliEdgeTaskConstraints constraints;
