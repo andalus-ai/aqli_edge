@@ -156,7 +156,11 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
   }
 
   @override
-  Future<bool> isCancellationRequested(AqliEdgeWorkerLease lease) async {
+  Future<bool> isCancellationRequested(
+    AqliEdgeWorkerLease lease, {
+    required DateTime now,
+  }) async {
+    _requireUtc(now, 'now');
     return _database.transaction((txn) async {
       final rows = await txn.rawQuery(
         "SELECT t.cancellation_requested, t.status, t.version, l.lease_id, "
@@ -171,7 +175,8 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
           row['version'] != lease.taskVersion ||
           row['lease_id'] != lease.leaseId ||
           row['owner_id'] != lease.ownerId ||
-          row['fencing_token'] != lease.fencingToken) {
+          row['fencing_token'] != lease.fencingToken ||
+          (row['expires_at_us'] as int? ?? 0) <= _micros(now)) {
         return true;
       }
       return (row['cancellation_requested']! as int) == 1;
@@ -322,11 +327,6 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
       final state = await _leaseState(txn, lease, at);
       if (state == _LeaseState.missing) return AqliEdgeLeaseMutation.leaseLost;
       if (state == _LeaseState.terminal) return AqliEdgeLeaseMutation.taskTerminal;
-      if (state == _LeaseState.cancelled &&
-          requestedStatus != AqliEdgeTaskStatus.cancelled) {
-        return AqliEdgeLeaseMutation.taskCancelled;
-      }
-
       final rows = await txn.query(
         'tasks',
         columns: ['version', 'cancellation_requested'],
@@ -489,7 +489,6 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
     final canonical = jsonEncode({
       'stageId': checkpoint.stageId.value,
       'sequence': checkpoint.sequence,
-      'recordedAt': checkpoint.recordedAt.toIso8601String(),
       'progress': checkpoint.progress,
       'checkpointRef': checkpoint.checkpointRef,
     });
