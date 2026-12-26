@@ -99,3 +99,5 @@ build and verification produce evidence. See
 
 
 See [Native model session lifecycle](docs/NATIVE_MODEL_SESSION_LIFECYCLE.md) for handle ownership, bounded capacity, and lifecycle test coverage.
+
+The staged Rust runtime migration starts with the backend-neutral [session registry](docs/RUST_MIGRATION_SESSION_REGISTRY.md).
