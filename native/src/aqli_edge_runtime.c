@@ -85,7 +85,9 @@
   "ONNX native delegate is not linked into this runtime yet"
 #endif
 
-static char last_error[256] = "";
+/* Diagnostics belong to the calling thread; concurrent callers must not
+ * overwrite one another's error text. Session synchronization is separate. */
+static _Thread_local char last_error[256] = "";
 
 int aqli_edge_runtime_supports_format(const char *format);
 int aqli_edge_runtime_supports_feature(const char *feature);
