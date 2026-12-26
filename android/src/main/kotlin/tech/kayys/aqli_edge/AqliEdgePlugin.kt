@@ -1,6 +1,12 @@
 package tech.kayys.aqli_edge
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.PluginRegistry
+import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +22,8 @@ import java.io.File
 /** Flutter bridge for the Aqli Edge runtime. */
 open class AqliEdgePlugin :
     FlutterPlugin,
+    ActivityAware,
+    PluginRegistry.RequestPermissionsResultListener,
     MethodCallHandler {
     private data class DelegateRuntimeStatus(
         val linked: Boolean,
@@ -39,6 +47,8 @@ open class AqliEdgePlugin :
     private var nativeLoadError: String? = "native runtime not loaded yet"
     private var appNativeLibraryDirectory: File? = null
     private lateinit var applicationContext: Context
+    private var activity: Activity? = null
+    private var pendingPermissionResult: Result? = null
     private val audioCapture = AndroidAudioCapture()
     private val audioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -55,7 +65,21 @@ open class AqliEdgePlugin :
         call: MethodCall,
         result: Result
     ) {
-        if (call.method == "audioStartCapture") {
+        if (call.method == "audioRequestPermission") {
+            if (applicationContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                result.success(true)
+            } else if (pendingPermissionResult != null) {
+                result.error("AQLI_EDGE_AUDIO_PERMISSION_RESTRICTED", "A microphone permission request is already pending", null)
+            } else {
+                val host = activity
+                if (host == null) {
+                    result.error("AQLI_EDGE_AUDIO_PERMISSION_RESTRICTED", "A foreground Android activity is required to request microphone permission", null)
+                } else {
+                    pendingPermissionResult = result
+                    host.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST_CODE)
+                }
+            }
+        } else if (call.method == "audioStartCapture") {
             val arguments = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
             try {
                 result.success(audioCapture.start(applicationContext, arguments))
@@ -78,10 +102,10 @@ open class AqliEdgePlugin :
                 }
             }
         } else if (call.method == "audioStopCapture") {
-            audioExecutor.execute {
-                audioCapture.stop()
-                mainHandler.post { result.success(null) }
-            }
+            // Stop directly: it invalidates the current read generation and
+            // releases AudioRecord, allowing an in-flight non-blocking read to exit.
+            audioCapture.stop()
+            result.success(null)
         } else if (call.method == "getPlatformVersion") {
             result.success("Android ${android.os.Build.VERSION.RELEASE}")
         } else if (call.method == "getRuntimeProfile") {
@@ -586,16 +610,59 @@ open class AqliEdgePlugin :
         maxGeneratedTokens: Int
     ): String
 
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activity = binding.activity
+        binding.addRequestPermissionsResultListener(this)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        activity = null
+        pendingPermissionResult?.error(
+            "AQLI_EDGE_AUDIO_PERMISSION_RESTRICTED",
+            "Activity was recreated before microphone permission completed",
+            null
+        )
+        pendingPermissionResult = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        activity = binding.activity
+        binding.addRequestPermissionsResultListener(this)
+    }
+
+    override fun onDetachedFromActivity() {
+        activity = null
+        pendingPermissionResult?.error(
+            "AQLI_EDGE_AUDIO_PERMISSION_RESTRICTED",
+            "Host activity detached before microphone permission completed",
+            null
+        )
+        pendingPermissionResult = null
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ): Boolean {
+        if (requestCode != AUDIO_PERMISSION_REQUEST_CODE) return false
+        val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+        pendingPermissionResult?.success(granted)
+        pendingPermissionResult = null
+        return true
+    }
+
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         if (nativeLoaded) {
             runCatching { nativeCloseModelCache() }
         }
         channel.setMethodCallHandler(null)
-        audioExecutor.execute { audioCapture.stop() }
+        audioCapture.stop()
         audioExecutor.shutdown()
     }
 
     private companion object {
+        const val AUDIO_PERMISSION_REQUEST_CODE = 0xA041
         const val NATIVE_LIBRARY_NAME = "aqli_edge_runtime"
         const val ANDROID_NATIVE_LIBRARY_FILE_NAME = "libaqli_edge_runtime.so"
         const val REQUIRED_NATIVE_EXPORT_SYMBOL_COUNT = 30
