@@ -103,10 +103,11 @@ final class AqliEdgeTaskRequest {
     required this.operationId,
     required this.input,
     required this.inputContract,
-    this.constraints = const AqliEdgeTaskConstraints(),
+    AqliEdgeTaskConstraints? constraints,
     this.transaction = const AqliEdgeTransactionPolicy(),
     Map<String, Object> metadata = const {},
-  }) : metadata = Map.unmodifiable(metadata) {
+  }) : constraints = constraints ?? AqliEdgeTaskConstraints(),
+       metadata = Map.unmodifiable(metadata) {
     constraints.validate();
     transaction.validate();
     metadata.forEach((key, value) {
