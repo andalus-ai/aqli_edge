@@ -39,9 +39,11 @@ from durable checkpoints. This is replay-safe orchestration, not exactly-once
 inference. A native inference call that completed before a process crash may
 be executed again if its result was not durably committed.
 
-The lease expiry is checked against the caller-supplied UTC clock on every
-mutation. Do not use checkpoint timestamps or wall-clock reads hidden inside
-the adapter as a substitute for the worker's trusted current time.
+The lease expiry is checked against a caller-supplied trusted UTC `now` on
+every mutation, including checkpoint and terminal writes. Event timestamps
+are separate data and cannot be backdated to extend a lease. Do not use
+checkpoint/terminal timestamps or wall-clock reads hidden inside the adapter
+as a substitute for the worker's trusted current time.
 
 ## Cancellation
 
