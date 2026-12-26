@@ -105,6 +105,13 @@ final class AqliEdgeQueueCommand {
     if (plan.taskId != taskId) {
       throw ArgumentError('Execution plan taskId does not match queue command');
     }
+    if (reservation.memoryBytes < plan.resources.peakMemoryBytes) {
+      throw ArgumentError('Reservation memory is below the execution plan peak');
+    }
+    final requiredBackends = plan.stages.map((stage) => stage.backendId).toSet();
+    if (!reservation.backendSessions.keys.toSet().containsAll(requiredBackends)) {
+      throw ArgumentError('Reservation is missing a backend used by the execution plan');
+    }
     if (plan.resources.requiresAccelerator && reservation.accelerator == null) {
       throw ArgumentError('An accelerator reservation is required by the execution plan');
     }
