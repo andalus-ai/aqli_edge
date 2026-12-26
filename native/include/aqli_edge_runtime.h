@@ -38,6 +38,10 @@ AQLI_EDGE_EXPORT const char *aqli_edge_runtime_last_error(void);
 /* Set an absolute, readable LiteRT dynamic-library path before model loading.
  * Pass NULL or an empty string to clear the override. */
 AQLI_EDGE_EXPORT int aqli_edge_runtime_set_litert_library_path(const char *path);
+/* Check the configured LiteRT library can load and exports the invocation API.
+ * This does not load a model or verify inference/offline readiness. */
+AQLI_EDGE_EXPORT int aqli_edge_runtime_check_litert_library(
+    char *out_message, size_t message_capacity);
 
 AQLI_EDGE_EXPORT int aqli_edge_runtime_supports_format(const char *format);
 AQLI_EDGE_EXPORT int

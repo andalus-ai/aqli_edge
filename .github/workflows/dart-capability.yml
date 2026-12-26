@@ -50,6 +50,13 @@ jobs:
       - name: Build and test native C runtime using repository-owned tooling
         run: bash tool/build_mobile_runtime.sh host
       - name: Validate repository-owned build scripts
+      - name: Verify LiteRT loader diagnostic contract
+        run: bash native/test/check_litert_loader_diagnostics.sh
+      - name: Verify SwiftPM public header parity
+        run: |
+          cmp native/include/aqli_edge_runtime.h ios/aqli_edge/Sources/aqli_edge_runtime/include/aqli_edge_runtime.h
+          cmp native/generated/include/aqli_edge_runtime_config.h ios/aqli_edge/Sources/aqli_edge_runtime/include/aqli_edge_runtime_config.h
+      - name: Build and test native C runtime
         run: |
           bash -n tool/build_mobile_runtime.sh
           bash -n tool/test_android_runtime_dependency_lock.sh
@@ -68,6 +75,8 @@ jobs:
       - name: Resolve iOS example dependencies
         working-directory: example
         run: flutter pub get
+      - name: Verify SwiftPM plugin source parity
+        run: cmp ios/Classes/AqliEdgePlugin.swift ios/aqli_edge/Sources/aqli_edge/AqliEdgePlugin.swift
       - name: Build iOS simulator example
         working-directory: example
         run: flutter build ios --simulator --no-codesign

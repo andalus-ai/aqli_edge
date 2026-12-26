@@ -1,7 +1,6 @@
 import 'aqli_edge_profile.dart';
 
-const int aqliEdgeCapabilitySchemaVersion = 2;
-const Set<int> supportedAqliEdgeCapabilitySchemaVersions = {1, 2};
+const int aqliEdgeCapabilitySchemaVersion = 1;
 
 class AqliEdgeBackendCapability {
   const AqliEdgeBackendCapability({
@@ -91,7 +90,6 @@ class AqliEdgeCapabilityManifest {
     required this.backends,
     required this.operations,
     this.artifacts = const [],
-    this.models = const [],
     this.isLegacyFallback = false,
   });
 
@@ -100,15 +98,14 @@ class AqliEdgeCapabilityManifest {
   final Map<String, Object?> target;
   final List<Map<String, Object?>> formats;
   final List<Map<String, Object?>> artifacts;
-  final List<Map<String, Object?>> models;
   final List<AqliEdgeBackendCapability> backends;
   final List<AqliEdgeOperationCapability> operations;
   final bool isLegacyFallback;
 
   factory AqliEdgeCapabilityManifest.fromJsonMap(Map<dynamic, dynamic> map) {
-    _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts', 'models'}, 'manifest');
+    _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts'}, 'manifest');
     final version = map['schemaVersion'];
-    if (version is! int || !supportedAqliEdgeCapabilitySchemaVersions.contains(version)) {
+    if (version != aqliEdgeCapabilitySchemaVersion) {
       throw FormatException(
         'Unsupported Aqli Edge capability schema version: $version',
       );
@@ -163,30 +160,31 @@ class AqliEdgeCapabilityManifest {
       _allowKeys(backend, const {
         'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
       }, 'backend');
+      _requireOneOf(backendMap, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
       const accelerators = {
         'cpu', 'gpu', 'npu', 'nnapi', 'coreml', 'metal', 'xnnpack',
       };
-      for (final accelerator in backend.accelerators) {
+      for (final accelerator in _stringList(backendMap['accelerators'], 'accelerators')) {
         if (!accelerators.contains(accelerator)) {
           throw FormatException('Unsupported accelerator: $accelerator');
         }
       }
     }
+    final backends = backendMaps
+        .map(AqliEdgeBackendCapability.fromMap)
+        .toList(growable: false);
+    final operationMaps = _mapList(map['operations'], 'operations');
     const operationIds = {
       'text-generation', 'function-calling', 'speech-to-text', 'text-to-speech',
       'streaming-asr', 'streaming-tts', 'vad', 'vision', 'embeddings',
       'image-segmentation', 'multimodal',
     };
-    for (final operation in operations) {
-      if (!operationIds.contains(operation.id)) {
-        throw FormatException('Unsupported operation id: ${operation.id}');
-      }
-    }
-    for (final operationMap in _mapList(map['operations'], 'operations')) {
+    for (final operationMap in operationMaps) {
       _allowKeys(operationMap, const {
         'id', 'declared', 'available', 'compatible', 'runnable', 'verified',
         'offline', 'streaming', 'backend', 'modelIds', 'reason',
       }, 'operation');
+      _requireOneOf(operationMap, 'id', operationIds);
       _stringList(operationMap['modelIds'], 'operation.modelIds');
     }
     for (final model in models) {
@@ -217,12 +215,8 @@ class AqliEdgeCapabilityManifest {
           throw FormatException('Unsupported model operation: $operationId');
         }
       }
-      _optionalString(model['inputContract']);
-      _optionalString(model['outputContract']);
-      _optionalString(model['preprocessing']);
-      _optionalString(model['tokenizer']);
     }
-    for (final artifact of artifacts) {
+    for (final artifact in artifacts) {
       _allowKeys(artifact, const {'id', 'packaged', 'sha256', 'relativePath'}, 'artifact');
       _requiredString(artifact, 'id');
       _requiredBool(artifact, 'packaged');
@@ -237,18 +231,6 @@ class AqliEdgeCapabilityManifest {
     }
 
     final backendById = {for (final backend in backends) backend.id: backend};
-    final modelIds = models.map((model) => _requiredString(model, 'id')).toSet();
-    if (version == 2) {
-      for (final operation in operations) {
-        for (final modelId in operation.modelIds) {
-          if (!modelIds.contains(modelId)) {
-            throw FormatException(
-              'Operation "${operation.id}" references unknown model "$modelId"',
-            );
-          }
-        }
-      }
-    }
     for (final operation in operations) {
       final backendId = operation.backend;
       if (backendId != null && !backendById.containsKey(backendId)) {
@@ -294,7 +276,6 @@ class AqliEdgeCapabilityManifest {
       backends: backends,
       operations: operations,
       artifacts: artifacts,
-      models: models,
     );
   }
 
