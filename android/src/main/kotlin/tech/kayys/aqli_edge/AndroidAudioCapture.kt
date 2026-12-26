@@ -34,12 +34,22 @@ internal class AndroidAudioCapture {
     private var audioDeviceCallbackRegistered = false
     private val audioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-            val activeRoute = synchronized(this@AndroidAudioCapture) { routedInputDeviceId }
-                ?: return
-            if (removedDevices.any { it.isSource && it.id == activeRoute }) {
+            val routeRemoved = synchronized(this@AndroidAudioCapture) {
+                val activeRoute = routedInputDeviceId
+                if (activeRoute == null) {
+                    // Some devices do not expose routedDevice reliably. If we
+                    // cannot identify the active source, fail closed when an
+                    // input disappears rather than risk continuing on a
+                    // silently substituted microphone.
+                    removedDevices.any { it.isSource }
+                } else {
+                    removedDevices.any { it.isSource && it.id == activeRoute }
+                }
+            }
+            if (routeRemoved) {
                 stopForInterruption(
                     "AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE",
-                    "The active microphone input route was disconnected"
+                    "The active microphone input route was disconnected or could not be verified"
                 )
             }
         }
