@@ -105,6 +105,40 @@ final class AqliEdgePipelineValidator {
         code: 'cycle_detected', message: 'Pipeline graph must be acyclic'));
     }
 
+    final entry = stages[request.entryStage.value];
+    if (entry != null && entry.inputContract != request.inputContract) {
+      issues.add(AqliEdgePipelineValidationIssue(
+        code: 'entry_input_contract_mismatch',
+        message: 'Pipeline input contract does not match the entry stage input contract',
+        stageId: entry.id.value,
+      ));
+    }
+
+    // Every declared stage must participate in the graph reachable from the
+    // entry point. This prevents silently ignored required work or orphaned
+    // optional branches from entering an execution plan.
+    if (stages.containsKey(request.entryStage.value)) {
+      final reachable = <String>{};
+      final pending = <String>[request.entryStage.value];
+      for (var index = 0; index < pending.length; index++) {
+        final current = pending[index];
+        if (!reachable.add(current)) continue;
+        pending.addAll(adjacency[current]!.where((id) => !reachable.contains(id)));
+      }
+      for (final stageId in stages.keys.where((id) => !reachable.contains(id))) {
+        issues.add(AqliEdgePipelineValidationIssue(
+          code: 'unreachable_stage',
+          message: 'Stage "$stageId" is not reachable from the pipeline entry',
+          stageId: stageId,
+        ));
+      }
+      if (!reachable.contains(request.outputStage.value)) {
+        issues.add(const AqliEdgePipelineValidationIssue(
+          code: 'unreachable_output',
+          message: 'Output stage is not reachable from the pipeline entry'));
+      }
+    }
+
     if (stages.containsKey(request.entryStage.value)) {
       final incoming = request.edges.where((e) => e.toStage == request.entryStage);
       if (incoming.isNotEmpty) {
