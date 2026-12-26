@@ -179,6 +179,7 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
       'AQLI_EDGE_AUDIO_BUFFER_OVERFLOW' =>
         AqliEdgeAudioErrorCode.bufferOverflow,
       'AQLI_EDGE_AUDIO_CANCELLED' => AqliEdgeAudioErrorCode.cancelled,
+      'AQLI_EDGE_AUDIO_INTERRUPTED' => AqliEdgeAudioErrorCode.interrupted,
       'AQLI_EDGE_AUDIO_IO_FAILURE' => AqliEdgeAudioErrorCode.ioFailure,
       _ => AqliEdgeAudioErrorCode.platformFailure,
     };
