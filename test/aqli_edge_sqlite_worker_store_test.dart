@@ -167,6 +167,30 @@ void main() {
       ), AqliEdgeLeaseMutation.leaseLost);
     });
 
+
+    test('renewal extends durable expiry for the current fenced owner', () async {
+      final lease = (await store.claimNext(
+        ownerId: 'worker-a',
+        now: DateTime.utc(2026, 12, 26, 1, 2),
+        leaseExpiresAt: DateTime.utc(2026, 12, 26, 1, 3),
+      ))!;
+      expect(await store.renewLease(
+        lease: lease,
+        now: DateTime.utc(2026, 12, 26, 1, 2, 30),
+        leaseExpiresAt: DateTime.utc(2026, 12, 26, 1, 4),
+      ), AqliEdgeLeaseMutation.applied);
+
+      expect(await store.claimNext(
+        ownerId: 'worker-b',
+        now: DateTime.utc(2026, 12, 26, 1, 3, 30),
+        leaseExpiresAt: DateTime.utc(2026, 12, 26, 1, 5),
+      ), isNull);
+      expect(await store.isCancellationRequested(
+        lease,
+        now: DateTime.utc(2026, 12, 26, 1, 3, 30),
+      ), isFalse);
+    });
+
     test('checkpoint replay is idempotent and conflicting replay is rejected', () async {
       final lease = (await store.claimNext(
         ownerId: 'worker-a',
