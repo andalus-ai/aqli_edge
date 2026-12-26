@@ -191,4 +191,70 @@ void main() {
         AqliEdgeAudioErrorCode.deviceUnavailable);
     await subscription.cancel();
   });
+
+  test('coalesces concurrent stop calls and suppresses an in-flight stale frame', () async {
+    final readStarted = Completer<void>();
+    final readResult = Completer<Map<String, Object>>();
+    final stopResult = Completer<void>();
+    var stopCalls = 0;
+    final received = <AqliEdgeAudioFrame>[];
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'audioRequestPermission') return true;
+      if (call.method == 'audioStartCapture') {
+        return <String, Object>{
+          'sampleRateHz': 16000,
+          'channelCount': 1,
+          'encoding': 'pcm-s16le',
+          'frameBytes': 640,
+          'nativeBufferBytes': 2560,
+        };
+      }
+      if (call.method == 'audioReadFrame') {
+        if (!readStarted.isCompleted) readStarted.complete();
+        return readResult.future;
+      }
+      if (call.method == 'audioStopCapture') {
+        stopCalls++;
+        return stopResult.future;
+      }
+      return null;
+    });
+
+    final adapter = AqliEdgeAndroidAudioAdapter(channel: channel);
+    final stream = await adapter.startCapture(
+      const AqliEdgeAudioCaptureRequest(),
+    );
+    final subscription = stream.listen(received.add);
+    await readStarted.future;
+
+    final firstStop = adapter.stopCapture();
+    final secondStop = adapter.stopCapture();
+    expect(identical(firstStop, secondStop), isTrue);
+    expect(stopCalls, 1);
+    await expectLater(
+      adapter.startCapture(const AqliEdgeAudioCaptureRequest()),
+      throwsA(isA<AqliEdgeAudioException>().having(
+        (error) => error.code,
+        'code',
+        AqliEdgeAudioErrorCode.sessionBusy,
+      )),
+    );
+
+    // Complete the native read after stop has closed the Dart demand gate.
+    // The stale frame must not cross into the consumer or a future session.
+    readResult.complete(<String, Object>{
+      'sequence': 0,
+      'timestampMicros': 1,
+      'pcm': Uint8List(640),
+    });
+    await Future<void>.delayed(Duration.zero);
+    expect(received, isEmpty);
+
+    stopResult.complete();
+    await firstStop;
+    await subscription.cancel();
+    expect(stopCalls, 1);
+  });
 }
