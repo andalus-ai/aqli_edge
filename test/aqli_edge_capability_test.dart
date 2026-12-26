@@ -118,7 +118,16 @@ void main() {
 
   test('rejects unsupported schema versions', () {
     expect(
-      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 2)),
+      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 3)),
+      throwsFormatException,
+    );
+  });
+
+  test('schema v1 rejects a v2 model registry field', () {
+    final manifestJson = sample(version: 1);
+    manifestJson['models'] = <Map<String, Object?>>[];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
       throwsFormatException,
     );
   });
@@ -150,6 +159,23 @@ void main() {
     expect(legacy.schemaVersion, 1);
     expect(
       () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 2)),
+      throwsFormatException,
+    );
+  });
+
+  test('schema v2 rejects mismatched model format and runtime', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'invalid-runtime',
+        'family': 'example',
+        'format': 'onnx',
+        'runtime': 'litert',
+        'operations': ['embeddings'],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
       throwsFormatException,
     );
   });

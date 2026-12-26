@@ -90,6 +90,7 @@ class AqliEdgeCapabilityManifest {
     required this.backends,
     required this.operations,
     this.artifacts = const [],
+    this.models = const [],
     this.isLegacyFallback = false,
   });
 
@@ -98,14 +99,15 @@ class AqliEdgeCapabilityManifest {
   final Map<String, Object?> target;
   final List<Map<String, Object?>> formats;
   final List<Map<String, Object?>> artifacts;
+  final List<Map<String, Object?>> models;
   final List<AqliEdgeBackendCapability> backends;
   final List<AqliEdgeOperationCapability> operations;
   final bool isLegacyFallback;
 
   factory AqliEdgeCapabilityManifest.fromJsonMap(Map<dynamic, dynamic> map) {
-    _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts'}, 'manifest');
+    _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts', 'models'}, 'manifest');
     final version = map['schemaVersion'];
-    if (version != aqliEdgeCapabilitySchemaVersion) {
+    if (version is! int || (version != 1 && version != 2)) {
       throw FormatException(
         'Unsupported Aqli Edge capability schema version: $version',
       );
@@ -187,6 +189,21 @@ class AqliEdgeCapabilityManifest {
       _requireOneOf(operationMap, 'id', operationIds);
       _stringList(operationMap['modelIds'], 'operation.modelIds');
     }
+    final operations = operationMaps
+        .map(AqliEdgeOperationCapability.fromMap)
+        .toList(growable: false);
+    final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
+    if (version == 2 && !map.containsKey('models')) {
+      throw const FormatException('Schema v2 requires a models registry');
+    }
+    if (version == 1 && map.containsKey('models')) {
+      throw const FormatException('Schema v1 does not support a models registry');
+    }
+    final models = version == 2
+        ? _mapList(map['models'], 'models')
+        : const <Map<String, Object?>>[];
+    const modelFormats = {'litert', 'onnx'};
+    const modelRuntimes = {'litert', 'litert-lm', 'onnx-runtime'};
     for (final model in models) {
       _allowKeys(model, const {
         'id', 'family', 'format', 'runtime', 'operations',
@@ -194,26 +211,44 @@ class AqliEdgeCapabilityManifest {
       }, 'model');
       _requiredString(model, 'id');
       _requiredString(model, 'family');
-      _requireOneOf(model, 'format', const {'litert', 'onnx'});
-      final modelRuntime = _requiredString(model, 'runtime');
-      const modelRuntimes = {'litert', 'litert-lm', 'onnx-runtime'};
-      if (!modelRuntimes.contains(modelRuntime)) {
-        throw FormatException('Unsupported model runtime: $modelRuntime');
-      }
-      final modelFormat = _requiredString(model, 'format');
-      if (modelFormat == 'litert' &&
-          modelRuntime != 'litert' &&
-          modelRuntime != 'litert-lm') {
-        throw const FormatException('LiteRT models require a LiteRT runtime');
-      }
-      if (modelFormat == 'onnx' && modelRuntime != 'onnx-runtime') {
-        throw const FormatException('ONNX models require ONNX Runtime');
+      _requireOneOf(model, 'format', modelFormats);
+      _requireOneOf(model, 'runtime', modelRuntimes);
+      if (!model.containsKey('operations')) {
+        throw const FormatException('Missing model.operations');
       }
       final modelOperations = _stringList(model['operations'], 'model.operations');
+      if (model['format'] == 'onnx' && model['runtime'] != 'onnx-runtime') {
+        throw const FormatException('ONNX models must use the onnx-runtime backend');
+      }
+      if (model['format'] == 'litert' &&
+          !const {'litert', 'litert-lm'}.contains(model['runtime'])) {
+        throw const FormatException('LiteRT models must use a LiteRT runtime');
+      }
       for (final operationId in modelOperations) {
         if (!operationIds.contains(operationId)) {
           throw FormatException('Unsupported model operation: $operationId');
         }
+      }
+      for (final key in const [
+        'inputContract', 'outputContract', 'preprocessing', 'tokenizer',
+      ]) {
+        _optionalString(model[key]);
+      }
+    }
+
+    _requireUniqueIds(formats, 'formats');
+    _requireUniqueIds(backends, 'backends');
+    _requireUniqueIds(operations, 'operations');
+    _requireUniqueIds(models, 'models');
+    for (final format in formats) {
+      _allowKeys(format, const {'id', 'policy', 'extensions'}, 'format');
+      _requireOneOf(format, 'id', const {'litert', 'onnx', 'safetensors', 'gguf'});
+      _requireOneOf(format, 'policy', const {'execution-priority', 'import-only', 'deferred'});
+      _stringList(format['extensions'], 'format.extensions');
+    }
+    for (final operation in operations) {
+      if (!operationIds.contains(operation.id)) {
+        throw FormatException('Unsupported operation id: ${operation.id}');
       }
     }
     for (final artifact in artifacts) {
@@ -276,6 +311,7 @@ class AqliEdgeCapabilityManifest {
       backends: backends,
       operations: operations,
       artifacts: artifacts,
+      models: models,
     );
   }
 
