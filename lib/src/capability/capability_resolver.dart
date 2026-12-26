@@ -183,10 +183,10 @@ class AqliEdgeCapabilityResolver {
           (!request.requireOffline || offline);
       final status = !runnable
           ? AqliEdgeCandidateStatus.blocked
-          : verified
-              ? AqliEdgeCandidateStatus.verified
-              : offline
-                  ? AqliEdgeCandidateStatus.offlineCapable
+          : offline
+              ? AqliEdgeCandidateStatus.offlineCapable
+              : verified
+                  ? AqliEdgeCandidateStatus.verified
                   : AqliEdgeCandidateStatus.runnable;
       candidates.add(AqliEdgeCapabilityCandidate(
         modelId: modelId,
@@ -196,7 +196,7 @@ class AqliEdgeCapabilityResolver {
         installed: installed,
         available: available,
         compatible: compatible,
-        runnable: eligible,
+        runnable: runnable,
         verified: verified,
         offlineCapable: offline,
         reasons: List.unmodifiable(reasons),
