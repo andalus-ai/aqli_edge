@@ -166,7 +166,7 @@ final class AqliEdgeWorkerContext {
       lease: lease,
       now: now,
       leaseExpiresAt: now.add(_leaseDuration),
-    );
+    ).catchError((Object error) => throw _persistenceError(error));
     if (result != AqliEdgeLeaseMutation.applied) {
       throw _leaseException(result);
     }
@@ -174,7 +174,8 @@ final class AqliEdgeWorkerContext {
 
   Future<void> checkpoint(AqliEdgeStageCheckpoint checkpoint) async {
     await throwIfCancelled();
-    final result = await _store.recordCheckpoint(lease: lease, checkpoint: checkpoint);
+    final result = await _store.recordCheckpoint(lease: lease, checkpoint: checkpoint)
+        .catchError((Object error) => throw _persistenceError(error));
     if (result != AqliEdgeLeaseMutation.applied) {
       throw _leaseException(result);
     }
@@ -182,7 +183,9 @@ final class AqliEdgeWorkerContext {
 
   Future<void> throwIfCancelled() async {
     cancellationToken.throwIfCancelled();
-    if (await _store.isCancellationRequested(lease)) {
+    final requested = await _store.isCancellationRequested(lease)
+        .catchError((Object error) => throw _persistenceError(error));
+    if (requested) {
       cancellationToken.cancel();
       throw const AqliEdgeOrchestrationException(
         code: AqliEdgeOrchestrationErrorCode.cancelled,
@@ -259,6 +262,7 @@ final class AqliEdgeExecutionWorker {
       completion = await _runtime.execute(lease.plan, context);
       await context.throwIfCancelled();
     } on AqliEdgeOrchestrationException catch (error) {
+      if (error.code == AqliEdgeOrchestrationErrorCode.persistenceUnavailable) rethrow;
       if (error.code == AqliEdgeOrchestrationErrorCode.cancelled) {
         final result = await _store.cancelAtomically(lease: lease, cancelledAt: _now());
         return _terminalDisposition(result, AqliEdgeWorkerDisposition.cancelled);
@@ -319,6 +323,14 @@ final class AqliEdgeExecutionWorker {
     }
   }
 }
+
+AqliEdgeOrchestrationException _persistenceError(Object cause) =>
+    AqliEdgeOrchestrationException(
+      code: AqliEdgeOrchestrationErrorCode.persistenceUnavailable,
+      message: 'Worker state could not be read or persisted',
+      retryable: true,
+      cause: cause,
+    );
 
 void _token(String value, String field) {
   if (value.trim().isEmpty || value.length > 200 ||
