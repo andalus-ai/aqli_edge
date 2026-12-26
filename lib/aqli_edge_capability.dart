@@ -133,9 +133,31 @@ class AqliEdgeCapabilityManifest {
     }
 
     final formats = _mapList(map['formats'], 'formats');
-    final backendMaps = _mapList(map['backends'], 'backends');
-    for (final backendMap in backendMaps) {
-      _allowKeys(backendMap, const {
+    final backends = _mapList(map['backends'], 'backends')
+        .map(AqliEdgeBackendCapability.fromMap)
+        .toList(growable: false);
+    final operations = _mapList(map['operations'], 'operations')
+        .map(AqliEdgeOperationCapability.fromMap)
+        .toList(growable: false);
+    final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
+    if (version == 2 && !map.containsKey('models')) {
+      throw const FormatException('Schema v2 requires a models array');
+    }
+    final models = _mapList(map['models'] ?? const [], 'models');
+
+    _requireUniqueIds(formats, 'formats');
+    _requireUniqueIds(models, 'models');
+    _requireUniqueIds(backends, 'backends');
+    _requireUniqueIds(operations, 'operations');
+    for (final format in formats) {
+      _allowKeys(format, const {'id', 'policy', 'extensions'}, 'format');
+      _requireOneOf(format, 'id', const {'litert', 'onnx'});
+      _requireOneOf(format, 'policy', const {'execution-priority'});
+      _stringList(format['extensions'], 'format.extensions');
+    }
+    for (final backend in backends) {
+      _requireOneOf(backend, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
+      _allowKeys(backend, const {
         'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
       }, 'backend');
       _requireOneOf(backendMap, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
@@ -165,23 +187,33 @@ class AqliEdgeCapabilityManifest {
       _requireOneOf(operationMap, 'id', operationIds);
       _stringList(operationMap['modelIds'], 'operation.modelIds');
     }
-    final operations = operationMaps
-        .map(AqliEdgeOperationCapability.fromMap)
-        .toList(growable: false);
-    final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
-
-    _requireUniqueIds(formats, 'formats');
-    _requireUniqueIds(backends, 'backends');
-    _requireUniqueIds(operations, 'operations');
-    for (final format in formats) {
-      _allowKeys(format, const {'id', 'policy', 'extensions'}, 'format');
-      _requireOneOf(format, 'id', const {'litert', 'onnx', 'safetensors', 'gguf'});
-      _requireOneOf(format, 'policy', const {'execution-priority', 'import-only', 'deferred'});
-      _stringList(format['extensions'], 'format.extensions');
-    }
-    for (final operation in operations) {
-      if (!operationIds.contains(operation.id)) {
-        throw FormatException('Unsupported operation id: ${operation.id}');
+    for (final model in models) {
+      _allowKeys(model, const {
+        'id', 'family', 'format', 'runtime', 'operations',
+        'inputContract', 'outputContract', 'preprocessing', 'tokenizer',
+      }, 'model');
+      _requiredString(model, 'id');
+      _requiredString(model, 'family');
+      _requireOneOf(model, 'format', const {'litert', 'onnx'});
+      final modelRuntime = _requiredString(model, 'runtime');
+      const modelRuntimes = {'litert', 'litert-lm', 'onnx-runtime'};
+      if (!modelRuntimes.contains(modelRuntime)) {
+        throw FormatException('Unsupported model runtime: $modelRuntime');
+      }
+      final modelFormat = _requiredString(model, 'format');
+      if (modelFormat == 'litert' &&
+          modelRuntime != 'litert' &&
+          modelRuntime != 'litert-lm') {
+        throw const FormatException('LiteRT models require a LiteRT runtime');
+      }
+      if (modelFormat == 'onnx' && modelRuntime != 'onnx-runtime') {
+        throw const FormatException('ONNX models require ONNX Runtime');
+      }
+      final modelOperations = _stringList(model['operations'], 'model.operations');
+      for (final operationId in modelOperations) {
+        if (!operationIds.contains(operationId)) {
+          throw FormatException('Unsupported model operation: $operationId');
+        }
       }
     }
     for (final artifact in artifacts) {

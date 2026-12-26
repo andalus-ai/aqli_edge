@@ -171,6 +171,62 @@ void main() {
     );
   });
 
+
+  test('schema v2 rejects out-of-scope model formats', () {
+    for (final format in ['gguf', 'safetensors']) {
+      final manifestJson = sample(version: 2);
+      manifestJson['models'] = [
+        {
+          'id': 'out-of-scope-model',
+          'family': 'unknown',
+          'format': format,
+          'runtime': 'litert',
+          'operations': <String>[],
+        },
+      ];
+      expect(
+        () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+        throwsFormatException,
+        reason: '$format must not be accepted by the mobile edge contract',
+      );
+    }
+  });
+
+
+
+  test('schema v2 rejects mismatched model format and runtime pairs', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'invalid-onnx-runtime',
+        'family': 'test',
+        'format': 'onnx',
+        'runtime': 'litert',
+        'operations': <String>[],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
+  test('profile parser fails closed for unsupported model formats', () {
+    for (final format in ['gguf', 'safetensors']) {
+      expect(
+        () => AqliEdgeProfile.fromMap({'modelFormats': [format]}),
+        throwsFormatException,
+      );
+    }
+    final profile = AqliEdgeProfile.fromMap({
+      'modelFormats': ['litert', 'onnx'],
+    });
+    expect(profile.formats, {
+      AqliEdgeModelFormat.litert,
+      AqliEdgeModelFormat.onnx,
+    });
+  });
+
   test('unknown operation identifiers are unavailable', () {
     final manifest = AqliEdgeCapabilityManifest.fromJsonMap(sample());
     expect(manifest.canRun('future-operation'), isFalse);

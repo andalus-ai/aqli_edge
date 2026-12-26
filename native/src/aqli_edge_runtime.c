@@ -3338,11 +3338,7 @@ static int find_companion_tokenizer_json(const char *model_path, char *out,
                                     out_len)) {
     return 1;
   }
-  snprintf(candidate, sizeof(candidate), "%s/.aqli/models/safetensors", home);
-  return find_likely_tokenizer_json(candidate, hints, hint_count, out,
-                                    out_len) ||
-         find_tokenizer_json_recursive(candidate, hints, hint_count, 5, out,
-                                       out_len);
+  return 0;
 }
 #else
 static int find_companion_tokenizer_json(const char *model_path, char *out,

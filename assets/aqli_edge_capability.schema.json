@@ -2,30 +2,76 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/andalus-ai/aqli_edge/blob/main/assets/aqli_edge_capability.schema.json",
   "title": "Aqli Edge Capability Manifest",
-  "description": "Versioned, generated declaration of model formats, execution backends, operations and verified platform availability. A declaration alone never implies an operation is runnable.",
+  "description": "Versioned, generated declaration of LiteRT and ONNX model formats, execution backends, operations and verified platform availability.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "runtime", "target", "formats", "backends", "operations"],
+  "required": [
+    "schemaVersion",
+    "runtime",
+    "target",
+    "formats",
+    "backends",
+    "operations",
+    "models"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": {
+      "const": 2
+    },
     "runtime": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "version", "origin"],
+      "required": [
+        "name",
+        "version",
+        "origin"
+      ],
       "properties": {
-        "name": { "const": "aqli_edge" },
-        "version": { "type": "string", "minLength": 1 },
-        "origin": { "type": "string", "minLength": 1 }
+        "name": {
+          "const": "aqli_edge"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "target": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["platform", "abis"],
+      "required": [
+        "platform",
+        "abis"
+      ],
       "properties": {
-        "platform": { "enum": ["android", "ios", "macos", "windows", "linux", "web", "host"] },
-        "abis": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
-        "minimumOsVersion": { "type": ["string", "null"] }
+        "platform": {
+          "enum": [
+            "android",
+            "ios",
+            "macos",
+            "windows",
+            "linux",
+            "web",
+            "host"
+          ]
+        },
+        "abis": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "minimumOsVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "formats": {
@@ -33,11 +79,28 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "policy"],
+        "required": [
+          "id",
+          "policy"
+        ],
         "properties": {
-          "id": { "enum": ["litert", "onnx", "safetensors", "gguf"] },
-          "policy": { "enum": ["execution-priority", "import-only", "deferred"] },
-          "extensions": { "type": "array", "items": { "type": "string" } }
+          "id": {
+            "enum": [
+              "litert",
+              "onnx"
+            ]
+          },
+          "policy": {
+            "enum": [
+              "execution-priority"
+            ]
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -46,14 +109,49 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "linked", "packaged", "verified"],
+        "required": [
+          "id",
+          "linked",
+          "packaged",
+          "verified"
+        ],
         "properties": {
-          "id": { "enum": ["litert", "litert-lm", "onnx-runtime"] },
-          "linked": { "type": "boolean" },
-          "packaged": { "type": "boolean" },
-          "verified": { "type": "boolean" },
-          "version": { "type": ["string", "null"] },
-          "accelerators": { "type": "array", "items": { "enum": ["cpu", "gpu", "npu", "nnapi", "coreml", "metal", "xnnpack"] } }
+          "id": {
+            "enum": [
+              "litert",
+              "litert-lm",
+              "onnx-runtime"
+            ]
+          },
+          "linked": {
+            "type": "boolean"
+          },
+          "packaged": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accelerators": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "cpu",
+                "gpu",
+                "npu",
+                "nnapi",
+                "coreml",
+                "metal",
+                "xnnpack"
+              ]
+            }
+          }
         }
       }
     },
@@ -62,19 +160,70 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "declared", "available", "compatible", "runnable", "verified", "offline"],
+        "required": [
+          "id",
+          "declared",
+          "available",
+          "compatible",
+          "runnable",
+          "verified",
+          "offline"
+        ],
         "properties": {
-          "id": { "enum": ["text-generation", "function-calling", "speech-to-text", "text-to-speech", "streaming-asr", "streaming-tts", "vad", "vision", "embeddings", "image-segmentation", "multimodal"] },
-          "declared": { "type": "boolean" },
-          "available": { "type": "boolean" },
-          "compatible": { "type": "boolean" },
-          "runnable": { "type": "boolean" },
-          "verified": { "type": "boolean" },
-          "offline": { "type": "boolean" },
-          "streaming": { "type": "boolean" },
-          "backend": { "type": ["string", "null"] },
-          "modelIds": { "type": "array", "items": { "type": "string" } },
-          "reason": { "type": ["string", "null"] }
+          "id": {
+            "enum": [
+              "text-generation",
+              "function-calling",
+              "speech-to-text",
+              "text-to-speech",
+              "streaming-asr",
+              "streaming-tts",
+              "vad",
+              "vision",
+              "embeddings",
+              "image-segmentation",
+              "multimodal"
+            ]
+          },
+          "declared": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "compatible": {
+            "type": "boolean"
+          },
+          "runnable": {
+            "type": "boolean"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "offline": {
+            "type": "boolean"
+          },
+          "streaming": {
+            "type": "boolean"
+          },
+          "backend": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "modelIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       }
     },
@@ -83,13 +232,131 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "packaged", "sha256"],
+        "required": [
+          "id",
+          "packaged",
+          "sha256"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "packaged": { "type": "boolean" },
-          "sha256": { "type": ["string", "null"], "pattern": "^[a-fA-F0-9]{64}$" },
-          "relativePath": { "type": ["string", "null"] }
+          "id": {
+            "type": "string"
+          },
+          "packaged": {
+            "type": "boolean"
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "relativePath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
+      }
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "family",
+          "format",
+          "runtime",
+          "operations"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "enum": [
+              "litert",
+              "onnx"
+            ]
+          },
+          "runtime": {
+            "enum": [
+              "litert",
+              "litert-lm",
+              "onnx-runtime"
+            ]
+          },
+          "operations": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "inputContract": {
+            "type": "string"
+          },
+          "outputContract": {
+            "type": "string"
+          },
+          "preprocessing": {
+            "type": "string"
+          },
+          "tokenizer": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "litert"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "runtime": {
+                  "enum": [
+                    "litert",
+                    "litert-lm"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "onnx"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "runtime": {
+                  "const": "onnx-runtime"
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }
