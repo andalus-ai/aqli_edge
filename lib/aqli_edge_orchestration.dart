@@ -9,4 +9,5 @@ export 'src/orchestration/domain/execution.dart';
 export 'src/orchestration/domain/identifiers.dart';
 export 'src/orchestration/domain/pipeline.dart';
 export 'src/orchestration/domain/task.dart';
+export 'src/orchestration/domain/task_state_machine.dart';
 export 'src/orchestration/validation/pipeline_validator.dart';
