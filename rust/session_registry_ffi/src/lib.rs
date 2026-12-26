@@ -26,7 +26,7 @@ pub struct AqliEdgeReservation {
 
 #[repr(C)]
 pub struct AqliEdgeLease {
-    inner: Option<Lease>,
+    _inner: Lease,
 }
 
 fn status(error: RegistryError) -> u32 {
@@ -125,6 +125,7 @@ pub unsafe extern "C" fn aqli_edge_registry_publish(
             return AQLI_EDGE_REGISTRY_INVALID_ARGUMENT;
         }
         // SAFETY: token must be a live value returned by reserve and not consumed.
+        unsafe { *out_handle = 0 };
         let mut reservation = unsafe { Box::from_raw(reservation) };
         let Some(inner) = reservation.inner.take() else {
             return AQLI_EDGE_REGISTRY_INVALID_ARGUMENT;
@@ -172,7 +173,7 @@ pub unsafe extern "C" fn aqli_edge_registry_acquire(
         let registry = unsafe { &*registry };
         match registry.inner.acquire(handle) {
             Ok(lease) => {
-                let boxed = Box::new(AqliEdgeLease { inner: Some(lease) });
+                let boxed = Box::new(AqliEdgeLease { _inner: lease });
                 // SAFETY: ownership transfers to caller.
                 unsafe { *out_lease = Box::into_raw(boxed) };
                 AQLI_EDGE_REGISTRY_OK
