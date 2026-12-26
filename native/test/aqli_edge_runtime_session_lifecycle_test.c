@@ -89,6 +89,11 @@ int main(void) {
     fprintf(stderr, "closing an invalidated handle should fail\n");
     goto done;
   }
+  if (!infer_succeeds(handles[1])) {
+    fprintf(stderr, "closing first session invalidated the second session: %s\n",
+            aqli_edge_runtime_last_error());
+    goto done;
+  }
   if (aqli_edge_runtime_close_model(handles[1]) != AQLI_EDGE_OK) {
     fprintf(stderr, "closing second session failed: %s\n",
             aqli_edge_runtime_last_error());
