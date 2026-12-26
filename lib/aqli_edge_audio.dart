@@ -59,7 +59,7 @@ class AqliEdgeAudioCaptureRequest {
   }
 }
 
-enum AqliEdgeAudioEventType { started, frameGap, routeChanged, interrupted, resumed, stopped }
+enum AqliEdgeAudioEventType { started, frameGap, routeChanged, interrupted, resumed, stopped, cancelled }
 class AqliEdgeAudioEvent {
   const AqliEdgeAudioEvent({required this.type, required this.timestampMicros, this.sequence, this.droppedFrames = 0, this.reason});
   final AqliEdgeAudioEventType type;
@@ -79,7 +79,12 @@ class AqliEdgeAudioException implements Exception {
 }
 
 /// Platform adapters own OS permission, hardware negotiation and native buffers.
-/// stopCapture must complete only after the native producer has become quiescent.
+///
+/// The adapter must enforce request.maxQueuedFrames and request.maxFrameBytes
+/// before a frame crosses the platform boundary. The returned stream must
+/// propagate pause/resume to its producer (or to a bounded native ring buffer),
+/// and must never retain unbounded PCM while Dart has no frame listener.
+/// stopCapture must complete only after the native producer is quiescent.
 abstract interface class AqliEdgeAudioAdapter {
   Future<Stream<AqliEdgeAudioFrame>> startCapture(AqliEdgeAudioCaptureRequest request);
   Future<void> stopCapture();
@@ -117,11 +122,11 @@ class AqliEdgeAudioCoordinator {
     }
   });
 
-  Future<void> _stop(AqliEdgeAudioSession session) => _serial(() async {
+  Future<void> _stop(AqliEdgeAudioSession session, {required AqliEdgeAudioSessionState terminalState}) => _serial(() async {
     if (!identical(_active, session)) return;
     try {
       await _adapter.stopCapture();
-      session._markStopped();
+      session._markTerminal(terminalState);
     } catch (error) {
       session._markFailed();
       rethrow;
@@ -135,7 +140,7 @@ class AqliEdgeAudioCoordinator {
     _disposed = true;
     final session = _active;
     if (session != null && !session.isTerminal) {
-      try { await _adapter.stopCapture(); session._markStopped(); }
+      try { await _adapter.stopCapture(); session._markTerminal(AqliEdgeAudioSessionState.stopped); }
       catch (_) { session._markFailed(); rethrow; }
       finally { _active = null; }
     }
@@ -146,13 +151,21 @@ class AqliEdgeAudioSession {
   AqliEdgeAudioSession._(this._owner, this.request);
   final AqliEdgeAudioCoordinator _owner;
   final AqliEdgeAudioCaptureRequest request;
-  final StreamController<AqliEdgeAudioFrame> _frames = StreamController<AqliEdgeAudioFrame>();
+  late final StreamController<AqliEdgeAudioFrame> _frames = StreamController<AqliEdgeAudioFrame>(
+    sync: true,
+    onListen: _attachSource,
+    onPause: _pauseSource,
+    onResume: _resumeSource,
+    onCancel: _onFramesCancelled,
+  );
   final StreamController<AqliEdgeAudioEvent> _events = StreamController<AqliEdgeAudioEvent>.broadcast();
   AqliEdgeAudioSessionState _state = AqliEdgeAudioSessionState.idle;
+  Stream<AqliEdgeAudioFrame>? _source;
   StreamSubscription<AqliEdgeAudioFrame>? _subscription;
   Future<void>? _stopFuture;
   int? _lastSequence;
   int? _lastTimestampMicros;
+  bool _consumerPaused = false;
   AqliEdgeAudioSessionState get state => _state;
   Stream<AqliEdgeAudioFrame> get frames => _frames.stream;
   Stream<AqliEdgeAudioEvent> get events => _events.stream;
@@ -162,30 +175,11 @@ class AqliEdgeAudioSession {
     if (_state != AqliEdgeAudioSessionState.idle) throw StateError('Session can only start once');
     _state = AqliEdgeAudioSessionState.starting;
     try {
-      final source = await _owner._adapter.startCapture(request);
+      _source = await _owner._adapter.startCapture(request);
       if (_state != AqliEdgeAudioSessionState.starting) return;
       _state = AqliEdgeAudioSessionState.recording;
       _events.add(const AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.started, timestampMicros: 0));
-      _subscription = source.listen((frame) {
-        if (_state != AqliEdgeAudioSessionState.recording) return;
-        if (frame.format != request.format || frame.pcm.length > request.maxFrameBytes) {
-          _fail(const AqliEdgeAudioException(AqliEdgeAudioErrorCode.unsupportedFormat, 'Adapter emitted a frame outside negotiated format or bounds'));
-          return;
-        }
-        if ((_lastSequence != null && frame.sequence <= _lastSequence!) ||
-            (_lastTimestampMicros != null && frame.timestampMicros < _lastTimestampMicros!)) {
-          _fail(const AqliEdgeAudioException(AqliEdgeAudioErrorCode.platformFailure, 'Adapter emitted non-monotonic frame metadata'));
-          return;
-        }
-        if (_lastSequence != null && frame.sequence > _lastSequence! + 1) {
-          _events.add(AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.frameGap, timestampMicros: frame.timestampMicros, sequence: frame.sequence, droppedFrames: frame.sequence - _lastSequence! - 1));
-        }
-        _lastSequence = frame.sequence;
-        _lastTimestampMicros = frame.timestampMicros;
-        _frames.add(frame);
-      }, onError: (Object error, StackTrace stack) {
-        _fail(AqliEdgeAudioException(AqliEdgeAudioErrorCode.ioFailure, 'Audio capture stream failed', cause: error));
-      }, onDone: () { if (_state == AqliEdgeAudioSessionState.recording) unawaited(stop()); });
+      if (_frames.hasListener) _attachSource();
     } catch (_) {
       _state = AqliEdgeAudioSessionState.failed;
       await _frames.close();
@@ -194,40 +188,91 @@ class AqliEdgeAudioSession {
     }
   }
 
-  Future<void> stop() {
+  /// Source subscription is lazy: Dart does not accumulate PCM before a consumer
+  /// listens. Pausing the consumer pauses the adapter subscription immediately.
+  void _attachSource() {
+    if (_state != AqliEdgeAudioSessionState.recording || _subscription != null || _source == null) return;
+    _subscription = _source!.listen((frame) {
+      if (_state != AqliEdgeAudioSessionState.recording) return;
+      if (frame.format != request.format || frame.pcm.length > request.maxFrameBytes) {
+        _fail(const AqliEdgeAudioException(AqliEdgeAudioErrorCode.unsupportedFormat, 'Adapter emitted a frame outside negotiated format or bounds'));
+        return;
+      }
+      if ((_lastSequence != null && frame.sequence <= _lastSequence!) ||
+          (_lastTimestampMicros != null && frame.timestampMicros < _lastTimestampMicros!)) {
+        _fail(const AqliEdgeAudioException(AqliEdgeAudioErrorCode.platformFailure, 'Adapter emitted non-monotonic frame metadata'));
+        return;
+      }
+      if (_lastSequence != null && frame.sequence > _lastSequence! + 1) {
+        _events.add(AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.frameGap, timestampMicros: frame.timestampMicros, sequence: frame.sequence, droppedFrames: frame.sequence - _lastSequence! - 1));
+      }
+      _lastSequence = frame.sequence;
+      _lastTimestampMicros = frame.timestampMicros;
+      _frames.add(frame);
+    }, onError: (Object error, StackTrace stack) {
+      _fail(AqliEdgeAudioException(AqliEdgeAudioErrorCode.ioFailure, 'Audio capture stream failed', cause: error));
+    }, onDone: () {
+      if (_state == AqliEdgeAudioSessionState.recording) unawaited(stop());
+    });
+    if (_consumerPaused) _subscription!.pause();
+  }
+
+  void _pauseSource() {
+    _consumerPaused = true;
+    _subscription?.pause();
+  }
+
+  void _resumeSource() {
+    _consumerPaused = false;
+    _subscription?.resume();
+  }
+
+  Future<void> _onFramesCancelled() async {
+    if (_state == AqliEdgeAudioSessionState.recording) await cancel();
+  }
+
+  Future<void> stop() => _terminate(AqliEdgeAudioSessionState.stopped);
+
+  Future<void> cancel() => _terminate(AqliEdgeAudioSessionState.cancelled);
+
+  Future<void> _terminate(AqliEdgeAudioSessionState terminalState) {
     if (_stopFuture != null) return _stopFuture!;
     if (isTerminal) return Future<void>.value();
-    _stopFuture = _stopInternal();
+    _stopFuture = _terminateInternal(terminalState);
     return _stopFuture!;
   }
-  Future<void> _stopInternal() async {
+
+  Future<void> _terminateInternal(AqliEdgeAudioSessionState terminalState) async {
     _state = AqliEdgeAudioSessionState.stopping;
     await _subscription?.cancel();
-    await _owner._stop(this);
+    await _owner._stop(this, terminalState: terminalState);
   }
-  Future<void> cancel() async {
-    if (isTerminal) return;
-    await stop();
-    _state = AqliEdgeAudioSessionState.cancelled;
-  }
+
   void _fail(Object error) {
     if (isTerminal) return;
     _state = AqliEdgeAudioSessionState.failed;
     _events.add(AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.interrupted, timestampMicros: 0, reason: error.toString()));
-    unawaited(_owner._stop(this).catchError((Object _) {}));
+    unawaited(_frames.close());
+    unawaited(_events.close());
+    unawaited(_owner._stop(this, terminalState: AqliEdgeAudioSessionState.failed).catchError((Object _) {}));
   }
+
   void _markFailed() {
     if (_state == AqliEdgeAudioSessionState.stopped || _state == AqliEdgeAudioSessionState.cancelled) return;
     _state = AqliEdgeAudioSessionState.failed;
-    unawaited(_frames.close());
-    unawaited(_events.close());
+    if (!_frames.isClosed) unawaited(_frames.close());
+    if (!_events.isClosed) unawaited(_events.close());
   }
-  void _markStopped() {
-    if (_state == AqliEdgeAudioSessionState.cancelled || _state == AqliEdgeAudioSessionState.failed) {
-      unawaited(_frames.close()); unawaited(_events.close()); return;
+
+  void _markTerminal(AqliEdgeAudioSessionState terminalState) {
+    if (_state == AqliEdgeAudioSessionState.failed) return;
+    _state = terminalState;
+    if (terminalState == AqliEdgeAudioSessionState.cancelled) {
+      _events.add(const AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.cancelled, timestampMicros: 0));
+    } else {
+      _events.add(const AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.stopped, timestampMicros: 0));
     }
-    _state = AqliEdgeAudioSessionState.stopped;
-    _events.add(const AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.stopped, timestampMicros: 0));
-    unawaited(_frames.close()); unawaited(_events.close());
+    if (!_frames.isClosed) unawaited(_frames.close());
+    if (!_events.isClosed) unawaited(_events.close());
   }
 }

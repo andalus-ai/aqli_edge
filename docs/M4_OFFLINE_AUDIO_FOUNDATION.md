@@ -89,11 +89,14 @@ simultaneous capture and playback.
 
 ## Streaming and resource policy
 
-- Bound frame size, queue depth and total in-flight audio bytes.
-- Apply backpressure; never allow an unbounded Dart stream or native queue.
+- Bound frame size, queue depth and total in-flight audio bytes at the adapter boundary.
+- The Dart coordinator subscribes to the adapter stream only when a frame consumer listens; it does not accumulate pre-listener PCM.
+- The Dart frame controller is synchronous and propagates consumer pause/resume to the adapter subscription. Adapters must translate pause into producer throttling or a fixed-capacity native ring buffer.
+- The adapter must enforce maxQueuedFrames and maxFrameBytes before crossing the platform boundary. A native producer that cannot pause must apply the request overflow policy and surface sequence gaps or a typed buffer-overflow failure.
+- Never allow an unbounded Dart stream or native queue.
 - On overflow, pause capture where possible or report a dropped-frame/gap event;
   never silently present discontinuous audio as continuous.
-- Propagate cancellation to native capture and release buffers.
+- Propagate explicit cancellation and last-consumer cancellation to native capture and release buffers; cancellation is a distinct terminal state from a successful stop.
 - Use monotonic timestamps for ordering; wall-clock time is metadata only.
 - Handle route changes, interruptions, app lifecycle and device disconnection.
 - Avoid unnecessary copies; document copies required for safe ownership.
@@ -169,7 +172,8 @@ from STT/TTS model readiness. Audio I/O must not mark STT/TTS verified.
   error contracts.
 - Add a platform-neutral coordinator and adapter interfaces.
 - Define bounded buffering, cancellation and ownership semantics.
-- Add deterministic host tests for validation and lifecycle transitions.
+- Subscribe lazily to the adapter stream, propagate consumer pause/resume and stop capture when the sole frame consumer cancels.
+- Add deterministic host tests for validation, pause propagation, sequence gaps and lifecycle transitions.
 
 ### M4.2 — Android capture adapter
 
