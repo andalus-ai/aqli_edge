@@ -353,9 +353,11 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
     required AqliEdgeWorkerLease lease,
     required AqliEdgeWorkerCompletion completion,
     required DateTime completedAt,
+    required DateTime now,
   }) => _finish(
     lease: lease,
     at: completedAt,
+    now: now,
     requestedStatus: AqliEdgeTaskStatus.completed,
     outputRef: completion.outputRef,
   );
@@ -365,9 +367,11 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
     required AqliEdgeWorkerLease lease,
     required AqliEdgeWorkerFailure failure,
     required DateTime failedAt,
+    required DateTime now,
   }) => _finish(
     lease: lease,
     at: failedAt,
+    now: now,
     requestedStatus: AqliEdgeTaskStatus.failed,
     errorCode: failure.code.name,
     errorMessage: failure.message,
@@ -377,23 +381,30 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
   Future<AqliEdgeLeaseMutation> cancelAtomically({
     required AqliEdgeWorkerLease lease,
     required DateTime cancelledAt,
+    required DateTime now,
   }) => _finish(
     lease: lease,
     at: cancelledAt,
+    now: now,
     requestedStatus: AqliEdgeTaskStatus.cancelled,
   );
 
   Future<AqliEdgeLeaseMutation> _finish({
     required AqliEdgeWorkerLease lease,
     required DateTime at,
+    required DateTime now,
     required AqliEdgeTaskStatus requestedStatus,
     String? outputRef,
     String? errorCode,
     String? errorMessage,
   }) async {
     _requireUtc(at, 'at');
+    _requireUtc(now, 'now');
+    if (at.isAfter(now)) {
+      throw ArgumentError.value(at, 'at', 'Terminal event time cannot be in the future');
+    }
     return _database.transaction((txn) async {
-      final state = await _leaseState(txn, lease, at);
+      final state = await _leaseState(txn, lease, now);
       if (state == _LeaseState.missing) return AqliEdgeLeaseMutation.leaseLost;
       if (state == _LeaseState.terminal) return AqliEdgeLeaseMutation.taskTerminal;
       final rows = await txn.query(
