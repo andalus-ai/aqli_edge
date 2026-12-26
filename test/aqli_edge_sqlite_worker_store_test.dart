@@ -163,9 +163,11 @@ void main() {
       expect(await store.recordCheckpoint(
         lease: lease,
         checkpoint: checkpoint,
+        now: DateTime.utc(2026, 12, 26, 1, 2, 1),
       ), AqliEdgeLeaseMutation.applied);
       expect(await store.recordCheckpoint(
         lease: lease,
+        now: DateTime.utc(2026, 12, 26, 1, 2, 2),
         checkpoint: AqliEdgeStageCheckpoint(
           stageId: AqliEdgeStageId('stt'),
           sequence: 1,
@@ -176,6 +178,7 @@ void main() {
       ), AqliEdgeLeaseMutation.applied);
       expect(await store.recordCheckpoint(
         lease: lease,
+        now: DateTime.utc(2026, 12, 26, 1, 2, 3),
         checkpoint: AqliEdgeStageCheckpoint(
           stageId: AqliEdgeStageId('stt'),
           sequence: 1,
@@ -251,6 +254,7 @@ void main() {
       ), isTrue);
       expect(await store.recordCheckpoint(
         lease: lease,
+        now: DateTime.utc(2026, 12, 26, 1, 3),
         checkpoint: AqliEdgeStageCheckpoint(
           stageId: AqliEdgeStageId('stt'),
           sequence: 1,
