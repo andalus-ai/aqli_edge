@@ -89,7 +89,7 @@
           "id": {
             "enum": [
               "litert",
-              "onnx"   
+              "onnx"
             ]
           },
           "policy": {
@@ -329,100 +329,6 @@
           "tokenizer": {
             "type": "string"
           }
-        }
-      }
-    }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "schemaVersion": {
-            "const": 2
-          }
-        },
-        "required": [
-          "schemaVersion"
-        ]
-      },
-      "then": {
-        "required": [
-          "models"
-        ]
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "schemaVersion": {
-            "const": 1
-          }
-        },
-        "required": [
-          "schemaVersion"
-        ]
-      },
-      "then": {
-        "not": {
-          "required": [
-            "models"
-          ]
-        }
-      }
-    },
-    "models": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "family",
-          "format",
-          "runtime",
-          "operations"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "minLength": 1
-          },
-          "family": {
-            "type": "string",
-            "minLength": 1
-          },
-          "format": {
-            "enum": [
-              "litert",
-              "onnx"
-            ]
-          },
-          "runtime": {
-            "enum": [
-              "litert",
-              "litert-lm",
-              "onnx-runtime"
-            ]
-          },
-          "operations": {
-            "type": "array",
-            "uniqueItems": true,
-            "items": {
-              "type": "string"
-            }
-          },
-          "inputContract": {
-            "type": "string"
-          },
-          "outputContract": {
-            "type": "string"
-          },
-          "preprocessing": {
-            "type": "string"
-          },
-          "tokenizer": {
-            "type": "string"
-          }
         },
         "allOf": [
           {
@@ -467,6 +373,44 @@
             }
           }
         ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          }
+        },
+        "required": [
+          "schemaVersion"
+        ]
+      },
+      "then": {
+        "required": [
+          "models"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schemaVersion": {
+            "const": 1
+          }
+        },
+        "required": [
+          "schemaVersion"
+        ]
+      },
+      "then": {
+        "not": {
+          "required": [
+            "models"
+          ]
+        }
       }
     }
   ]

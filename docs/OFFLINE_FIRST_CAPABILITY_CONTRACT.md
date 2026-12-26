@@ -54,6 +54,28 @@ A linked library is not equivalent to a packaged library. A packaged library
 is not equivalent to a runnable operation. A Dart request type is not evidence
 of native implementation.
 
+## Model-specific readiness
+
+Schema v2 consumers can evaluate one registered model against one operation and
+one explicit target platform/ABI with
+`AqliEdgeCapabilityManifest.evaluateModelReadiness`. This is a metadata gate,
+not a model-load or inference result. It requires all of the following:
+
+- The manifest is schema v2 and contains the exact model ID.
+- The model declares the requested operation; an operation-level `modelIds`
+  list, when present, must also include that model.
+- The manifest target platform and ABI exactly match the requested target.
+- The model format is registered with the `execution-priority` policy.
+- The model's exact runtime backend is both linked and packaged.
+- The operation is runnable and names that same runtime backend.
+
+Schema v1 and legacy-profile fallback manifests never satisfy model-registry
+readiness. A successful metadata check does not assert that model bytes are
+installed, their checksum is valid, memory is sufficient, preprocessing assets
+are present, or inference has succeeded. Those checks remain separate stages
+in the model lifecycle. It also does not promote `verified` or `offline`;
+those states require real target-device and airplane-mode evidence.
+
 ## Native packaging evidence
 
 Native providers must report linkage and packaging independently:
