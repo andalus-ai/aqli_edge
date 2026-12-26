@@ -59,9 +59,15 @@ final class AqliEdgeModelId {
 
 String _requireToken(String value, String field) {
   final normalized = value.trim();
-  if (normalized.isEmpty || normalized.length > 160 ||
-      normalized.contains(RegExp(r'[\\/\\s]'))) {
-    throw ArgumentError.value(value, field, 'Must be a non-empty token of at most 160 characters');
+  final containsSeparator = normalized.contains('/') ||
+      normalized.contains(String.fromCharCode(92)) ||
+      RegExp(r'\\s').hasMatch(normalized);
+  if (normalized.isEmpty || normalized.length > 160 || containsSeparator) {
+    throw ArgumentError.value(
+      value,
+      field,
+      'Must be a non-empty token of at most 160 characters without path separators or whitespace',
+    );
   }
   return normalized;
 }
