@@ -53,8 +53,9 @@ foreach(feature
     endif()
 endforeach()
 if(UNIX AND NOT APPLE)
-    target_link_libraries(aqli_edge_runtime_tokenizer_test PRIVATE dl Threads::Threads)
+    target_link_libraries(aqli_edge_runtime_tokenizer_test PRIVATE dl)
 endif()
+target_link_libraries(aqli_edge_runtime_tokenizer_test PRIVATE Threads::Threads)
 add_test(NAME aqli_edge_runtime_tokenizer_test COMMAND aqli_edge_runtime_tokenizer_test)
 
 install(TARGETS aqli_edge_runtime DESTINATION lib)
