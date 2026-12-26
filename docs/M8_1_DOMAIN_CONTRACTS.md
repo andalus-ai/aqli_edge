@@ -78,8 +78,9 @@ external side effects as part of model generation.
 For any future stage that does perform a side effect:
 
 1. Mark `hasExternalSideEffects`.
-2. Require a stable idempotency key scoped by the caller's tenant/application
-   boundary and operation.
+2. Require an idempotency key and explicit idempotency scope (the caller's
+   application/tenant boundary); the operation and task identity complete the
+   deduplication namespace.
 3. Persist intent and outcome through a transactional outbox/inbox or equivalent
    local journal before claiming durable completion.
 4. Use an explicit compensation operation when compensatable execution is
@@ -88,8 +89,9 @@ For any future stage that does perform a side effect:
 6. Expose at-least-once delivery and deduplication semantics honestly; do not
    claim exactly-once execution across process crashes or external systems.
 
-The M8.1 validator requires compensation declarations for required stages
-marked as externally side-effecting. It does not execute compensation.
+The M8.1 validator requires both a compensation operation and scoped
+idempotency for required stages marked as externally side-effecting. It does
+not execute compensation.
 
 ## Pipeline validation rules
 
