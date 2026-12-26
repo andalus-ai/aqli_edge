@@ -129,4 +129,28 @@ void main() {
         AqliEdgeAudioErrorCode.cancelled);
     await subscription.cancel();
   });
+
+  test('maps Android audio-focus denial to interrupted', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'audioRequestPermission') return true;
+      if (call.method == 'audioStartCapture') {
+        throw PlatformException(
+          code: 'AQLI_EDGE_AUDIO_INTERRUPTED',
+          message: 'Audio focus was not granted',
+        );
+      }
+      return null;
+    });
+
+    final adapter = AqliEdgeAndroidAudioAdapter(channel: channel);
+    await expectLater(
+      adapter.startCapture(const AqliEdgeAudioCaptureRequest()),
+      throwsA(isA<AqliEdgeAudioException>().having(
+        (error) => error.code,
+        'code',
+        AqliEdgeAudioErrorCode.interrupted,
+      )),
+    );
+  });
 }
