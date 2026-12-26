@@ -53,6 +53,18 @@ A linked library is not equivalent to a packaged library. A packaged library
 is not equivalent to a runnable operation. A Dart request type is not evidence
 of native implementation.
 
+## Native packaging evidence
+
+Native providers must report linkage and packaging independently:
+
+- Android checks the installed app's native-library directory for the exact backend shared library (`libLiteRt.so` or `libonnxruntime.so`). The plugin's own JNI runtime library does not count as either backend artifact.
+- iOS checks the installed app's embedded Frameworks bundle for a readable LiteRT framework executable. ONNX Runtime and LiteRT-LM remain un-packaged until their own app-bundle artifacts are present.
+- A backend is `available` only when it is both linked and packaged.
+- A linked-but-unpackaged backend must include a diagnostic reason and must not make an operation runnable.
+- Packaging evidence does not prove model compatibility, successful inference, verification, or offline execution.
+
+These checks intentionally fail closed. Build-time declarations and host linkage are not substitutes for inspecting the installed application bundle.
+
 ## Offline-first invariants
 
 - No network access is required after model provisioning.

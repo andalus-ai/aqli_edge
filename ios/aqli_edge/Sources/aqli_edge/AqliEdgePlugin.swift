@@ -173,17 +173,35 @@ public class AqliEdgePlugin: NSObject, FlutterPlugin {
     }()
     let linked = selected.status?.linked ?? false
     let runnable = linked && (selected.status?.runnable ?? false)
+    let litertPackaged = hasEmbeddedLiteRtFramework()
+    // ONNX Runtime is not currently embedded by the iOS plugin target.
+    let onnxPackaged = false
+    let selected: (id: String, status: (linked: Bool, runnable: Bool)?, packaged: Bool) = {
+      if litert?.linked == true && litertPackaged && litert?.runnable == true {
+        return ("litert", litert, litertPackaged)
+      }
+      if onnx?.linked == true && onnxPackaged && onnx?.runnable == true {
+        return ("onnx-runtime", onnx, onnxPackaged)
+      }
+      if litert != nil { return ("litert", litert, litertPackaged) }
+      if onnx != nil { return ("onnx-runtime", onnx, onnxPackaged) }
+      return ("litert", nil, litertPackaged)
+    }()
+    let linked = selected.status?.linked ?? false
+    let packaged = selected.packaged
+    let available = linked && packaged
+    let runnable = available && (selected.status?.runnable ?? false)
     let minimumOsVersion = "13.0"
 
     func backend(
       _ identifier: String,
-      _ status: (linked: Bool, runnable: Bool)?
+      _ status: (linked: Bool, runnable: Bool)?,
+      _ isPackaged: Bool
     ) -> [String: Any] {
-      let isLinked = status?.linked ?? false
       return [
         "id": identifier,
-        "linked": isLinked,
-        "packaged": isLinked,
+        "linked": status?.linked ?? false,
+        "packaged": isPackaged,
         "verified": false,
         "version": NSNull(),
         "accelerators": [String]()

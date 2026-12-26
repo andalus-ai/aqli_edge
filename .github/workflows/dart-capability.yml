@@ -35,8 +35,14 @@ jobs:
       - run: flutter test
       - name: Verify iOS framework embedding contract
         run: bash tool/test_ios_framework_embedding.sh
+      - name: Verify native backend packaging evidence contract
+        run: bash native/test/check_backend_packaging_contract.sh
       - name: Verify LiteRT loader diagnostic contract
         run: bash native/test/check_litert_loader_diagnostics.sh
+      - name: Verify SwiftPM public header parity
+        run: |
+          cmp native/include/aqli_edge_runtime.h ios/aqli_edge/Sources/aqli_edge_runtime/include/aqli_edge_runtime.h
+          cmp native/generated/include/aqli_edge_runtime_config.h ios/aqli_edge/Sources/aqli_edge_runtime/include/aqli_edge_runtime_config.h
       - name: Build and test native C runtime
         run: |
           cmake -S native -B build/native -DAQLI_EDGE_GENERATED_INCLUDE_DIR=native/generated/include
@@ -56,7 +62,7 @@ jobs:
       - name: Resolve iOS example dependencies
         working-directory: example
         run: flutter pub get
-      - name: Verify SwiftPM plugin source mirror
+      - name: Verify SwiftPM plugin source parity
         run: cmp ios/Classes/AqliEdgePlugin.swift ios/aqli_edge/Sources/aqli_edge/AqliEdgePlugin.swift
       - name: Build iOS simulator example
         working-directory: example
