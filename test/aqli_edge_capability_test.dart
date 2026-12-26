@@ -447,7 +447,7 @@ void main() {
       abi: 'arm64-v8a',
     );
     expect(unknownModel.ready, isFalse);
-    expect(unknownModel.reason, contains('schema v2'));
+    expect(unknownModel.reason, contains('not registered'));
     expect(unsupportedOperation.ready, isFalse);
     expect(unsupportedOperation.reason, contains('does not declare operation'));
   });
