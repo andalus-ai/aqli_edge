@@ -154,6 +154,7 @@ static int verify_same_session_operations_are_serialized(void) {
   OperationWorker workers[OPERATION_WORKERS];
   OperationContext context;
   unsigned int i;
+  unsigned int launched = 0;
 
   atomic_init(&context.active_callbacks, 0);
   atomic_init(&context.overlap_detected, 0);
@@ -170,11 +171,20 @@ static int verify_same_session_operations_are_serialized(void) {
     workers[i].handle = handle;
     workers[i].operation_context = &context;
     workers[i].status = AQLI_EDGE_REGISTRY_INTERNAL_PANIC;
-    CHECK(pthread_create(&threads[i], NULL, run_serialized_operations,
-                         &workers[i]) == 0);
+    if (pthread_create(&threads[i], NULL, run_serialized_operations,
+                       &workers[i]) != 0) {
+      unsigned int joined;
+      for (joined = 0; joined < launched; ++joined) {
+        (void)pthread_join(threads[joined], NULL);
+      }
+      (void)aqli_edge_registry_close(registry, handle);
+      (void)aqli_edge_registry_destroy(registry);
+      return 1;
+    }
+    launched++;
   }
 
-  for (i = 0; i < OPERATION_WORKERS; ++i) {
+  for (i = 0; i < launched; ++i) {
     CHECK(pthread_join(threads[i], NULL) == 0);
     CHECK(workers[i].status == AQLI_EDGE_REGISTRY_OK);
   }
