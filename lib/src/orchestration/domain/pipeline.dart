@@ -23,6 +23,7 @@ final class AqliEdgePipelineStage {
     required this.outputContract,
     this.required = true,
     this.streaming = false,
+    this.hasExternalSideEffects = false,
     this.compensationOperationId,
     Map<String, Object> configuration = const {},
   }) : configuration = Map.unmodifiable(configuration) {
@@ -44,6 +45,7 @@ final class AqliEdgePipelineStage {
   final AqliEdgeContractId outputContract;
   final bool required;
   final bool streaming;
+  final bool hasExternalSideEffects;
   final AqliEdgeOperationId? compensationOperationId;
   final Map<String, Object> configuration;
 }
@@ -62,7 +64,7 @@ final class AqliEdgePipelineRequest {
   }) : constraints = constraints ?? AqliEdgeTaskConstraints(),
        stages = List.unmodifiable(stages),
        edges = List.unmodifiable(edges) {
-    constraints.validate();
+    this.constraints.validate();
     transaction.validate();
     if (this.stages.isEmpty) throw ArgumentError('A pipeline must contain at least one stage');
     if (this.stages.length > 256) throw ArgumentError('A pipeline cannot exceed 256 stages');
