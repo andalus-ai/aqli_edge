@@ -35,6 +35,10 @@ cmake --build build/native --parallel
 ctest --test-dir build/native --output-on-failure
 ```
 
+See [Native session concurrency](NATIVE_SESSION_CONCURRENCY.md) for the
+ACID-aware lifecycle model, synchronization scopes, callback rules, and
+verification gates.
+
 ## Concurrency boundary
 
 The runtime's last-error diagnostic buffer is thread-local, so one caller's
