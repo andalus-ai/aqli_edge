@@ -253,16 +253,11 @@ final class AqliEdgeExecutionWorker {
       leaseDuration: _leaseDuration,
     );
 
+    late final AqliEdgeWorkerCompletion completion;
     try {
       await context.throwIfCancelled();
-      final completion = await _runtime.execute(lease.plan, context);
+      completion = await _runtime.execute(lease.plan, context);
       await context.throwIfCancelled();
-      final result = await _store.completeAtomically(
-        lease: lease,
-        completion: completion,
-        completedAt: _now(),
-      );
-      return _terminalDisposition(result, AqliEdgeWorkerDisposition.completed);
     } on AqliEdgeOrchestrationException catch (error) {
       if (error.code == AqliEdgeOrchestrationErrorCode.cancelled) {
         final result = await _store.cancelAtomically(lease: lease, cancelledAt: _now());
@@ -290,6 +285,16 @@ final class AqliEdgeExecutionWorker {
       );
       return _terminalDisposition(result, AqliEdgeWorkerDisposition.failed);
     }
+
+    // Do not reinterpret a persistence/commit failure as an inference failure.
+    // The commit may have an ambiguous outcome; recovery must inspect durable
+    // task state using the fencing token and reservation ledger.
+    final result = await _store.completeAtomically(
+      lease: lease,
+      completion: completion,
+      completedAt: _now(),
+    );
+    return _terminalDisposition(result, AqliEdgeWorkerDisposition.completed);
   }
 
   DateTime _now() {
