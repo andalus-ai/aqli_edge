@@ -44,6 +44,7 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
         },
       );
       _active = true;
+    _format = request.format;
     } on PlatformException catch (error) {
       throw _mapPlatformError(error);
     }
@@ -92,10 +93,7 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
         final value = AqliEdgeAudioFrame(
           sequence: (frame['sequence'] as num).toInt(),
           timestampMicros: (frame['timestampMicros'] as num).toInt(),
-          format: AqliEdgeAudioFormat(
-            sampleRateHz: (await _currentFormat()).sampleRateHz,
-            channelCount: (await _currentFormat()).channelCount,
-          ),
+          format: _format!,
           pcm: pcm,
         );
         if (_paused) {
@@ -114,16 +112,10 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
       await _controller?.close();
     } finally {
       _pumping = false;
-      if (_active && !_paused && !(_controller?.isClosed ?? true)) {
-        // A resume can race the completion of the in-flight platform read.
-        scheduleMicrotask(() => unawaited(_pump()));
-      }
     }
   }
 
   AqliEdgeAudioFormat? _format;
-  Future<AqliEdgeAudioFormat> _currentFormat() async =>
-      _format ??= AqliEdgeAudioFormat.speechPcm16Mono;
 
   @override
   Future<void> stopCapture() async {
