@@ -1,0 +1,62 @@
+name: Rust session registry mobile targets
+
+on:
+  pull_request:
+    paths:
+      - "rust/session_registry/**"
+      - "rust/session_registry_ffi/**"
+      - ".github/workflows/rust-session-registry-mobile.yml"
+  push:
+    branches: [main]
+    paths:
+      - "rust/session_registry/**"
+      - "rust/session_registry_ffi/**"
+      - ".github/workflows/rust-session-registry-mobile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK
+        run: sdkmanager --install "ndk;27.2.12479018"
+      - name: Configure Android linker
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+      - name: Build Android arm64 static library
+        run: cargo build --manifest-path rust/session_registry_ffi/Cargo.toml --release --target aarch64-linux-android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-session-registry-android-arm64
+          path: target/aarch64-linux-android/release/libaqli_edge_session_registry_ffi.a
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - aarch64-apple-ios
+          - aarch64-apple-ios-sim
+          - x86_64-apple-ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+      - name: Build iOS static library
+        run: cargo build --manifest-path rust/session_registry_ffi/Cargo.toml --release --target ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-session-registry-${{ matrix.target }}
+          path: target/${{ matrix.target }}/release/libaqli_edge_session_registry_ffi.a
+          if-no-files-found: error
