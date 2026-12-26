@@ -42,8 +42,12 @@ are integer values and may be copied; stale generations are rejected.
 - An arbitrary invalid non-null pointer cannot be made safe by a C ABI. Only
   pass live pointers produced by this API and consume them exactly once.
 
-The ABI does not currently expose a backend operation lock. It provides
-lifecycle leases and close/drain only. Backend calls remain outside this crate.
+The ABI exposes `aqli_edge_registry_with_operation`, which invokes a synchronous
+C callback while holding that session's operation mutex. This serializes mutable
+operations for one session while allowing independent sessions to proceed in
+parallel. The callback must not re-enter the same lock or synchronously close
+its own session; keep the lease alive until it returns. This does not synchronize
+global C caches or the native runtime's slot table.
 
 ## Validation
 
