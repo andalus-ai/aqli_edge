@@ -213,7 +213,7 @@ class AqliEdgeCapabilityResolver {
         (!request.requireVerified || candidate.verified) &&
         (!request.requireOffline || candidate.offlineCapable)).toList();
     final selected = eligible.isEmpty ? null : eligible.first;
-    final blockers = selected == null
+    final List<String> blockers = selected == null
         ? (candidates.isEmpty
             ? ['No registered model declares operation "${request.operationId}"']
             : candidates.expand((candidate) => candidate.reasons).toSet().toList()..sort())
