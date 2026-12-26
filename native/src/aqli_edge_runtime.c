@@ -10640,12 +10640,12 @@ static AqliEdgeModelSlot *find_slot(uint64_t handle) {
 
 static AqliEdgeModelSlot *allocate_slot(uint64_t handle) {
   size_t i;
-  AqliEdgeModelSlot *existing = find_slot(handle);
 
-  if (existing != NULL) {
-    return existing;
-  }
-
+  /* Each successful open owns an independent slot, even when the same
+   * model path is opened more than once. unique_handle() has already chosen
+   * a handle that is not currently active; reusing an existing slot here
+   * would overwrite the first caller's live session. */
+  (void)handle;
   for (i = 0; i < AQLI_EDGE_MAX_OPEN_MODELS; i++) {
     if (!open_models[i].active) {
       return &open_models[i];
