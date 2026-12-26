@@ -207,13 +207,77 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
         return false;
       }
       if ((row['cancellation_requested']! as int) == 1) return true;
+
+      final timestamp = _micros(requestedAt);
+      final version = row['version']! as int;
+      if (status == AqliEdgeTaskStatus.running.name) {
+        final updated = await txn.update(
+          'tasks',
+          {'cancellation_requested': 1, 'updated_at_us': timestamp},
+          where: 'task_id = ? AND version = ? AND status = ? AND cancellation_requested = 0',
+          whereArgs: [taskId.value, version, status],
+        );
+        return updated == 1;
+      }
+
+      if (!const {
+        'accepted', 'validated', 'planned', 'queued',
+      }.contains(status)) {
+        return false;
+      }
+
+      // Work that has not acquired a worker lease can be cancelled directly.
+      // Queued work must release its held reservation in this same transaction.
       final updated = await txn.update(
         'tasks',
-        {'cancellation_requested': 1, 'updated_at_us': _micros(requestedAt)},
+        {
+          'status': AqliEdgeTaskStatus.cancelled.name,
+          'version': version + 1,
+          'updated_at_us': timestamp,
+          'terminal_at_us': timestamp,
+          'cancellation_requested': 1,
+        },
         where: 'task_id = ? AND version = ? AND status = ? AND cancellation_requested = 0',
-        whereArgs: [taskId.value, row['version'], status],
+        whereArgs: [taskId.value, version, status],
       );
-      return updated == 1;
+      if (updated != 1) return false;
+
+      if (status == AqliEdgeTaskStatus.queued.name) {
+        final released = await txn.update(
+          'resource_reservations',
+          {'state': 'released', 'released_at_us': timestamp},
+          where: 'task_id = ? AND state = ?',
+          whereArgs: [taskId.value, 'held'],
+        );
+        if (released != 1) {
+          throw StateError('Queued cancellation has no held reservation to release');
+        }
+      }
+
+      final eventId = '${taskId.value}:cancel-request:${version + 1}';
+      final event = {
+        'taskId': taskId.value,
+        'type': AqliEdgeTaskStatus.cancelled.name,
+        'version': version + 1,
+        'occurredAt': requestedAt.toIso8601String(),
+      };
+      await txn.insert('task_events', {
+        'event_id': eventId,
+        'task_id': taskId.value,
+        'event_type': AqliEdgeTaskStatus.cancelled.name,
+        'task_version': version + 1,
+        'occurred_at_us': timestamp,
+        'event_json': jsonEncode(event),
+      });
+      await txn.insert('outbox_events', {
+        'event_id': eventId,
+        'task_id': taskId.value,
+        'event_type': AqliEdgeTaskStatus.cancelled.name,
+        'payload_json': jsonEncode(event),
+        'created_at_us': timestamp,
+        'available_at_us': timestamp,
+      });
+      return true;
     });
   }
 
