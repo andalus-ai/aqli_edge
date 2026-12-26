@@ -45,12 +45,13 @@ the adapter as a substitute for the worker's trusted current time.
 
 ## Cancellation
 
-`requestCancellation` durably sets the task cancellation flag. It does not
-interrupt a native inference call by force. Runtime adapters must cooperate
-through `AqliEdgeWorkerContext`; if an in-flight native call cannot be
-interrupted, the worker observes cancellation at the next safe boundary.
-The terminal commit then releases resources and publishes the cancellation
-event atomically.
+`requestCancellation` directly terminalizes accepted/validated/planned tasks,
+and queued tasks with atomic reservation release. For running work it durably
+sets the cancellation flag. It does not interrupt a native inference call by
+force. Runtime adapters must cooperate through `AqliEdgeWorkerContext`; if an
+in-flight native call cannot be interrupted, the worker observes cancellation
+at the next safe boundary. The running-task terminal commit then releases
+resources and publishes the cancellation event atomically.
 
 ## Not yet implemented
 
