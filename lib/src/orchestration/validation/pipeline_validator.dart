@@ -156,11 +156,19 @@ final class AqliEdgePipelineValidator {
 
     if (request.transaction.consistency == AqliEdgeConsistencyMode.compensatable) {
       for (final stage in request.stages) {
-        if (stage.required && stage.hasExternalSideEffects &&
-            stage.compensationOperationId == null) {
+        if (!stage.required || !stage.hasExternalSideEffects) continue;
+        if (stage.compensationOperationId == null) {
           issues.add(AqliEdgePipelineValidationIssue(
             code: 'missing_compensation',
-            message: 'Required stage needs a compensation operation for compensatable execution',
+            message: 'Required side-effecting stage needs a compensation operation',
+            stageId: stage.id.value,
+          ));
+        }
+        if (request.transaction.idempotencyKey == null ||
+            request.transaction.idempotencyScope == null) {
+          issues.add(AqliEdgePipelineValidationIssue(
+            code: 'missing_idempotency',
+            message: 'Compensatable side effects require a scoped idempotency key',
             stageId: stage.id.value,
           ));
         }
