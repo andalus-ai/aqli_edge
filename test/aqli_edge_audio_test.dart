@@ -5,7 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aqli_edge/aqli_edge.dart';
 
 class _FakeAudioAdapter implements AqliEdgeAudioAdapter {
-  final controller = StreamController<AqliEdgeAudioFrame>();
+  int sourcePauses = 0;
+  int sourceResumes = 0;
+  late final controller = StreamController<AqliEdgeAudioFrame>(
+    onPause: () => sourcePauses++,
+    onResume: () => sourceResumes++,
+  );
   int starts = 0;
   int stops = 0;
   bool failStart = false;
@@ -22,6 +27,13 @@ class _FakeAudioAdapter implements AqliEdgeAudioAdapter {
     stops++;
   }
 }
+
+AqliEdgeAudioFrame _frame(int sequence) => AqliEdgeAudioFrame(
+      sequence: sequence,
+      timestampMicros: sequence * 20000,
+      format: AqliEdgeAudioFormat.speechPcm16Mono,
+      pcm: Uint8List(640),
+    );
 
 void main() {
   group('AqliEdgeAudioFormat', () {
@@ -76,7 +88,7 @@ void main() {
         sequence: 0,
         timestampMicros: 0,
         format: AqliEdgeAudioFormat.speechPcm16Mono,
-        pcm: Uint8List.fromList([1]),
+        pcm: Uint8List(1),
       ),
       throwsArgumentError,
     );
@@ -126,26 +138,78 @@ void main() {
     await adapter.controller.close();
   });
 
-  test('session forwards only frames matching negotiated format and bounds', () async {
+  test('source is subscribed lazily and consumer pause propagates upstream', () async {
+    final adapter = _FakeAudioAdapter();
+    final coordinator = AqliEdgeAudioCoordinator(adapter);
+    final session = await coordinator.startCapture(const AqliEdgeAudioCaptureRequest());
+
+    expect(adapter.controller.hasListener, isFalse);
+    final received = <int>[];
+    final subscription = session.frames.listen((frame) => received.add(frame.sequence));
+    expect(adapter.controller.hasListener, isTrue);
+
+    subscription.pause();
+    expect(adapter.sourcePauses, 1);
+    adapter.controller.add(_frame(0));
+    await Future<void>.delayed(Duration.zero);
+    expect(received, isEmpty);
+
+    subscription.resume();
+    expect(adapter.sourceResumes, 1);
+    adapter.controller.add(_frame(1));
+    await Future<void>.delayed(Duration.zero);
+    expect(received, [1]);
+
+    await subscription.cancel();
+    expect(session.state, AqliEdgeAudioSessionState.cancelled);
+    expect(adapter.stops, 1);
+    await coordinator.dispose();
+    await adapter.controller.close();
+  });
+
+  test('cancel is terminal and distinct from stop', () async {
+    final adapter = _FakeAudioAdapter();
+    final coordinator = AqliEdgeAudioCoordinator(adapter);
+    final session = await coordinator.startCapture(const AqliEdgeAudioCaptureRequest());
+    final events = <AqliEdgeAudioEventType>[];
+    final eventSubscription = session.events.listen((event) => events.add(event.type));
+
+    await session.cancel();
+    expect(session.state, AqliEdgeAudioSessionState.cancelled);
+    expect(events, contains(AqliEdgeAudioEventType.cancelled));
+    expect(events, isNot(contains(AqliEdgeAudioEventType.stopped)));
+    await session.cancel();
+    expect(adapter.stops, 1);
+
+    await eventSubscription.cancel();
+    await coordinator.dispose();
+    await adapter.controller.close();
+  });
+
+  test('session forwards frames and reports sequence gaps', () async {
     final adapter = _FakeAudioAdapter();
     final coordinator = AqliEdgeAudioCoordinator(adapter);
     final session = await coordinator.startCapture(const AqliEdgeAudioCaptureRequest());
     final received = <AqliEdgeAudioFrame>[];
+    final gaps = <AqliEdgeAudioEvent>[];
     final done = Completer<void>();
-    final subscription = session.frames.listen((frame) {
+    final frameSubscription = session.frames.listen((frame) {
       received.add(frame);
-      if (received.length == 1) done.complete();
+      if (received.length == 2) done.complete();
     });
-    adapter.controller.add(AqliEdgeAudioFrame(
-      sequence: 0,
-      timestampMicros: 0,
-      format: AqliEdgeAudioFormat.speechPcm16Mono,
-      pcm: Uint8List(640),
-    ));
+    final eventSubscription = session.events.listen((event) {
+      if (event.type == AqliEdgeAudioEventType.frameGap) gaps.add(event);
+    });
+
+    adapter.controller.add(_frame(0));
+    adapter.controller.add(_frame(2));
     await done.future.timeout(const Duration(seconds: 1));
-    expect(received, hasLength(1));
-    await subscription.cancel();
+    expect(received, hasLength(2));
+    expect(gaps.single.droppedFrames, 1);
+
     await session.stop();
+    await frameSubscription.cancel();
+    await eventSubscription.cancel();
     await coordinator.dispose();
     await adapter.controller.close();
   });
