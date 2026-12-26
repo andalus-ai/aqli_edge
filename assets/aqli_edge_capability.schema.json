@@ -89,7 +89,7 @@
           "id": {
             "enum": [
               "litert",
-              "onnx"   
+              "onnx"
             ]
           },
           "policy": {
@@ -329,7 +329,50 @@
           "tokenizer": {
             "type": "string"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "litert"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "runtime": {
+                  "enum": [
+                    "litert",
+                    "litert-lm"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "onnx"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "runtime": {
+                  "const": "onnx-runtime"
+                }
+              }
+            }
+          }
+        ]
       }
     }
   },
