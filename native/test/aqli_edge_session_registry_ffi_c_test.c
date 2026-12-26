@@ -87,6 +87,117 @@ static int verify_close_drains_outstanding_lease(void) {
   return 0;
 }
 
+
+#define OPERATION_WORKERS 8
+#define OPERATIONS_PER_WORKER 250
+
+typedef struct {
+  atomic_int active_callbacks;
+  atomic_int overlap_detected;
+  atomic_uint completed_callbacks;
+} OperationContext;
+
+typedef struct {
+  const AqliEdgeRegistry *registry;
+  uint64_t handle;
+  OperationContext *operation_context;
+  uint32_t status;
+} OperationWorker;
+
+static uint32_t observe_serialized_operation(void *opaque) {
+  OperationContext *context = (OperationContext *)opaque;
+  int previous = atomic_fetch_add_explicit(
+      &context->active_callbacks, 1, memory_order_acq_rel);
+  if (previous != 0) {
+    atomic_store_explicit(&context->overlap_detected, 1, memory_order_release);
+  }
+  /* Encourage scheduler interleaving while the Rust per-session lock is held. */
+  sched_yield();
+  atomic_fetch_add_explicit(&context->completed_callbacks, 1,
+                            memory_order_relaxed);
+  atomic_fetch_sub_explicit(&context->active_callbacks, 1, memory_order_release);
+  return AQLI_EDGE_REGISTRY_OK;
+}
+
+static void *run_serialized_operations(void *opaque) {
+  OperationWorker *worker = (OperationWorker *)opaque;
+  AqliEdgeLease *lease = NULL;
+  unsigned int i;
+
+  worker->status = aqli_edge_registry_acquire(
+      worker->registry, worker->handle, &lease);
+  if (worker->status != AQLI_EDGE_REGISTRY_OK) {
+    return NULL;
+  }
+  for (i = 0; i < OPERATIONS_PER_WORKER; ++i) {
+    worker->status = aqli_edge_registry_with_operation(
+        lease, observe_serialized_operation, worker->operation_context);
+    if (worker->status != AQLI_EDGE_REGISTRY_OK) {
+      break;
+    }
+  }
+  {
+    uint32_t release_status = aqli_edge_registry_release(lease);
+    if (worker->status == AQLI_EDGE_REGISTRY_OK) {
+      worker->status = release_status;
+    }
+  }
+  return NULL;
+}
+
+static int verify_same_session_operations_are_serialized(void) {
+  AqliEdgeRegistry *registry = NULL;
+  AqliEdgeReservation *reservation = NULL;
+  uint64_t reserved_handle = 0;
+  uint64_t handle = 0;
+  pthread_t threads[OPERATION_WORKERS];
+  OperationWorker workers[OPERATION_WORKERS];
+  OperationContext context;
+  unsigned int i;
+  unsigned int launched = 0;
+
+  atomic_init(&context.active_callbacks, 0);
+  atomic_init(&context.overlap_detected, 0);
+  atomic_init(&context.completed_callbacks, 0);
+
+  CHECK(aqli_edge_registry_create(1, &registry) == AQLI_EDGE_REGISTRY_OK);
+  CHECK(aqli_edge_registry_reserve(registry, &reservation, &reserved_handle) ==
+        AQLI_EDGE_REGISTRY_OK);
+  CHECK(aqli_edge_registry_publish(reservation, &handle) == AQLI_EDGE_REGISTRY_OK);
+  CHECK(handle == reserved_handle);
+
+  for (i = 0; i < OPERATION_WORKERS; ++i) {
+    workers[i].registry = registry;
+    workers[i].handle = handle;
+    workers[i].operation_context = &context;
+    workers[i].status = AQLI_EDGE_REGISTRY_INTERNAL_PANIC;
+    if (pthread_create(&threads[i], NULL, run_serialized_operations,
+                       &workers[i]) != 0) {
+      unsigned int joined;
+      for (joined = 0; joined < launched; ++joined) {
+        (void)pthread_join(threads[joined], NULL);
+      }
+      (void)aqli_edge_registry_close(registry, handle);
+      (void)aqli_edge_registry_destroy(registry);
+      return 1;
+    }
+    launched++;
+  }
+
+  for (i = 0; i < launched; ++i) {
+    CHECK(pthread_join(threads[i], NULL) == 0);
+    CHECK(workers[i].status == AQLI_EDGE_REGISTRY_OK);
+  }
+
+  CHECK(atomic_load_explicit(&context.overlap_detected, memory_order_acquire) == 0);
+  CHECK(atomic_load_explicit(&context.active_callbacks, memory_order_acquire) == 0);
+  CHECK(atomic_load_explicit(&context.completed_callbacks, memory_order_relaxed) ==
+        OPERATION_WORKERS * OPERATIONS_PER_WORKER);
+  CHECK(aqli_edge_registry_close(registry, handle) == AQLI_EDGE_REGISTRY_OK);
+  CHECK(aqli_edge_registry_destroy(registry) == AQLI_EDGE_REGISTRY_OK);
+  return 0;
+}
+
 int main(void) {
   AqliEdgeRegistry *registry = NULL;
   AqliEdgeReservation *reservation = NULL;
@@ -132,6 +243,7 @@ int main(void) {
 
   CHECK(aqli_edge_registry_destroy(registry) == AQLI_EDGE_REGISTRY_OK);
   CHECK(verify_close_drains_outstanding_lease() == 0);
-  puts("C ABI session registry lifecycle and close-drain tests passed");
+  CHECK(verify_same_session_operations_are_serialized() == 0);
+  puts("C ABI lifecycle, close-drain, and operation-serialization tests passed");
   return 0;
 }
