@@ -109,6 +109,9 @@ class AqliEdgeAudioCoordinator {
       await session._start();
       return session;
     } catch (_) {
+      // Roll back partial native acquisition before releasing the coordinator lease.
+      try { await _adapter.stopCapture(); } catch (_) { /* preserve startup cause */ }
+      session._markFailed();
       if (identical(_active, session)) _active = null;
       rethrow;
     }
@@ -118,8 +121,11 @@ class AqliEdgeAudioCoordinator {
     if (!identical(_active, session)) return;
     try {
       await _adapter.stopCapture();
-    } finally {
       session._markStopped();
+    } catch (error) {
+      session._markFailed();
+      rethrow;
+    } finally {
       _active = null;
     }
   });
@@ -129,8 +135,9 @@ class AqliEdgeAudioCoordinator {
     _disposed = true;
     final session = _active;
     if (session != null && !session.isTerminal) {
-      try { await _adapter.stopCapture(); }
-      finally { session._markStopped(); _active = null; }
+      try { await _adapter.stopCapture(); session._markStopped(); }
+      catch (_) { session._markFailed(); rethrow; }
+      finally { _active = null; }
     }
   });
 }
@@ -144,6 +151,8 @@ class AqliEdgeAudioSession {
   AqliEdgeAudioSessionState _state = AqliEdgeAudioSessionState.idle;
   StreamSubscription<AqliEdgeAudioFrame>? _subscription;
   Future<void>? _stopFuture;
+  int? _lastSequence;
+  int? _lastTimestampMicros;
   AqliEdgeAudioSessionState get state => _state;
   Stream<AqliEdgeAudioFrame> get frames => _frames.stream;
   Stream<AqliEdgeAudioEvent> get events => _events.stream;
@@ -163,6 +172,16 @@ class AqliEdgeAudioSession {
           _fail(const AqliEdgeAudioException(AqliEdgeAudioErrorCode.unsupportedFormat, 'Adapter emitted a frame outside negotiated format or bounds'));
           return;
         }
+        if ((_lastSequence != null && frame.sequence <= _lastSequence!) ||
+            (_lastTimestampMicros != null && frame.timestampMicros < _lastTimestampMicros!)) {
+          _fail(const AqliEdgeAudioException(AqliEdgeAudioErrorCode.platformFailure, 'Adapter emitted non-monotonic frame metadata'));
+          return;
+        }
+        if (_lastSequence != null && frame.sequence > _lastSequence! + 1) {
+          _events.add(AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.frameGap, timestampMicros: frame.timestampMicros, sequence: frame.sequence, droppedFrames: frame.sequence - _lastSequence! - 1));
+        }
+        _lastSequence = frame.sequence;
+        _lastTimestampMicros = frame.timestampMicros;
         _frames.add(frame);
       }, onError: (Object error, StackTrace stack) {
         _fail(AqliEdgeAudioException(AqliEdgeAudioErrorCode.ioFailure, 'Audio capture stream failed', cause: error));
@@ -196,6 +215,12 @@ class AqliEdgeAudioSession {
     _state = AqliEdgeAudioSessionState.failed;
     _events.add(AqliEdgeAudioEvent(type: AqliEdgeAudioEventType.interrupted, timestampMicros: 0, reason: error.toString()));
     unawaited(_owner._stop(this).catchError((Object _) {}));
+  }
+  void _markFailed() {
+    if (_state == AqliEdgeAudioSessionState.stopped || _state == AqliEdgeAudioSessionState.cancelled) return;
+    _state = AqliEdgeAudioSessionState.failed;
+    unawaited(_frames.close());
+    unawaited(_events.close());
   }
   void _markStopped() {
     if (_state == AqliEdgeAudioSessionState.cancelled || _state == AqliEdgeAudioSessionState.failed) {
