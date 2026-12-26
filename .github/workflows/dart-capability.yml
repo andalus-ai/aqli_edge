@@ -50,6 +50,9 @@ jobs:
       - name: Build and test native C runtime using repository-owned tooling
         run: bash tool/build_mobile_runtime.sh host
       - name: Validate repository-owned build scripts
+        run: |
+          bash -n tool/build_mobile_runtime.sh
+          bash -n tool/test_android_runtime_dependency_lock.sh
       - name: Verify LiteRT loader diagnostic contract
         run: bash native/test/check_litert_loader_diagnostics.sh
       - name: Verify SwiftPM public header parity
