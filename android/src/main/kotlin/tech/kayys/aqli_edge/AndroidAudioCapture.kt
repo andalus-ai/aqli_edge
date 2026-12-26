@@ -4,10 +4,14 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 
 /**
  * Demand-driven Android microphone capture.
@@ -26,6 +30,20 @@ internal class AndroidAudioCapture {
     private var audioManager: AudioManager? = null
     private var audioFocusHeld = false
     private var terminalFailure: AudioCaptureException? = null
+    private var routedInputDeviceId: Int? = null
+    private var audioDeviceCallbackRegistered = false
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            val activeRoute = synchronized(this@AndroidAudioCapture) { routedInputDeviceId }
+                ?: return
+            if (removedDevices.any { it.isSource && it.id == activeRoute }) {
+                stopForInterruption(
+                    "AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE",
+                    "The active microphone input route was disconnected"
+                )
+            }
+        }
+    }
     private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
         if (change <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
             stopForInterruption(
@@ -94,8 +112,21 @@ internal class AndroidAudioCapture {
             abandonAudioFocus()
             throw error
         }
+        try {
+            manager.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
+            audioDeviceCallbackRegistered = true
+        } catch (error: Throwable) {
+            runCatching { candidate.stop() }
+            candidate.release()
+            abandonAudioFocus()
+            throw AudioCaptureException(
+                "AQLI_EDGE_AUDIO_INITIALIZATION_FAILED",
+                "Could not monitor Android microphone route changes: ${error.message}"
+            )
+        }
         terminalFailure = null
         recorder = candidate
+        routedInputDeviceId = candidate.routedDevice?.takeIf { it.isSource }?.id
         sampleRateHz = requestedRate
         channelCount = requestedChannels
         frameBytes = requestedFrameBytes
@@ -164,11 +195,19 @@ internal class AndroidAudioCapture {
                 runCatching { if (active.recordingState == AudioRecord.RECORDSTATE_RECORDING) active.stop() }
                 runCatching { active.release() }
             }
+            unregisterAudioDeviceCallback()
             abandonAudioFocus()
             sampleRateHz = 0
             channelCount = 0
             frameBytes = 0
         }
+    }
+
+    private fun unregisterAudioDeviceCallback() {
+        if (!audioDeviceCallbackRegistered) return
+        runCatching { audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback) }
+        audioDeviceCallbackRegistered = false
+        routedInputDeviceId = null
     }
 
     private fun abandonAudioFocus() {
@@ -185,6 +224,9 @@ internal class AndroidAudioCapture {
         generation++
         runCatching { if (active.recordingState == AudioRecord.RECORDSTATE_RECORDING) active.stop() }
         runCatching { active.release() }
+        unregisterAudioDeviceCallback()
+        abandonAudioFocus()
+        terminalFailure = null
         sampleRateHz = 0
         channelCount = 0
         frameBytes = 0

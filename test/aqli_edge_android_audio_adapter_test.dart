@@ -153,4 +153,42 @@ void main() {
       )),
     );
   });
+
+  test('maps active Android microphone route loss to device unavailable', () async {
+    final readStarted = Completer<void>();
+    final readError = Completer<Object>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'audioRequestPermission') return true;
+      if (call.method == 'audioStartCapture') {
+        return <String, Object>{
+          'sampleRateHz': 16000,
+          'channelCount': 1,
+          'encoding': 'pcm-s16le',
+          'frameBytes': 640,
+          'nativeBufferBytes': 2560,
+        };
+      }
+      if (call.method == 'audioReadFrame') {
+        readStarted.complete();
+        throw PlatformException(
+          code: 'AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE',
+          message: 'The active microphone input route was disconnected',
+        );
+      }
+      return null;
+    });
+
+    final adapter = AqliEdgeAndroidAudioAdapter(channel: channel);
+    final stream = await adapter.startCapture(
+      const AqliEdgeAudioCaptureRequest(),
+    );
+    final subscription = stream.listen((_) {}, onError: readError.complete);
+    await readStarted.future;
+    final error = await readError.future;
+    expect(error, isA<AqliEdgeAudioException>());
+    expect((error as AqliEdgeAudioException).code,
+        AqliEdgeAudioErrorCode.deviceUnavailable);
+    await subscription.cancel();
+  });
 }
