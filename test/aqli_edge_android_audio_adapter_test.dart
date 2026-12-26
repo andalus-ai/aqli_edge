@@ -66,4 +66,65 @@ void main() {
     expect(calls.take(2), ['audioRequestPermission', 'audioStartCapture']);
     expect(calls, contains('audioStopCapture'));
   });
+
+  test('rolls back capture when Android negotiates a different PCM format', () async {
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'audioRequestPermission') return true;
+      if (call.method == 'audioStartCapture') {
+        return <String, Object>{
+          'sampleRateHz': 48000,
+          'channelCount': 1,
+          'encoding': 'pcm-s16le',
+          'frameBytes': 1920,
+          'nativeBufferBytes': 3840,
+        };
+      }
+      return null;
+    });
+    final adapter = AqliEdgeAndroidAudioAdapter(channel: channel);
+    await expectLater(
+      adapter.startCapture(const AqliEdgeAudioCaptureRequest()),
+      throwsA(isA<AqliEdgeAudioException>().having(
+        (error) => error.code, 'code',
+        AqliEdgeAudioErrorCode.unsupportedFormat,
+      )),
+    );
+    expect(calls, [
+      'audioRequestPermission', 'audioStartCapture', 'audioStopCapture',
+    ]);
+  });
+
+  test('maps native cancellation to the typed cancelled error', () async {
+    final cancellation = Completer<Object>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'audioRequestPermission') return true;
+      if (call.method == 'audioStartCapture') {
+        return <String, Object>{
+          'sampleRateHz': 16000, 'channelCount': 1,
+          'encoding': 'pcm-s16le', 'frameBytes': 640,
+          'nativeBufferBytes': 2560,
+        };
+      }
+      if (call.method == 'audioReadFrame') {
+        throw PlatformException(
+          code: 'AQLI_EDGE_AUDIO_CANCELLED', message: 'Capture stopped',
+        );
+      }
+      return null;
+    });
+    final adapter = AqliEdgeAndroidAudioAdapter(channel: channel);
+    final stream = await adapter.startCapture(
+      const AqliEdgeAudioCaptureRequest(),
+    );
+    final subscription = stream.listen((_) {}, onError: cancellation.complete);
+    final error = await cancellation.future;
+    expect(error, isA<AqliEdgeAudioException>());
+    expect((error as AqliEdgeAudioException).code,
+        AqliEdgeAudioErrorCode.cancelled);
+    await subscription.cancel();
+  });
 }
