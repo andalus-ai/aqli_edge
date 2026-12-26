@@ -188,7 +188,18 @@ class AqliEdgeCapabilityManifest {
       _requiredString(model, 'family');
       _requireOneOf(model, 'format', modelFormats);
       _requireOneOf(model, 'runtime', modelRuntimes);
-      for (final operationId in _stringList(model['operations'], 'model.operations')) {
+      if (!model.containsKey('operations')) {
+        throw const FormatException('Missing model.operations');
+      }
+      final modelOperations = _stringList(model['operations'], 'model.operations');
+      if (model['format'] == 'onnx' && model['runtime'] != 'onnx-runtime') {
+        throw const FormatException('ONNX models must use the onnx-runtime backend');
+      }
+      if (model['format'] == 'litert' &&
+          !const {'litert', 'litert-lm'}.contains(model['runtime'])) {
+        throw const FormatException('LiteRT models must use a LiteRT runtime');
+      }
+      for (final operationId in modelOperations) {
         if (!operationIds.contains(operationId)) {
           throw FormatException('Unsupported model operation: $operationId');
         }
