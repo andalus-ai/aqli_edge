@@ -81,6 +81,38 @@ class AqliEdgeOperationCapability {
   }
 }
 
+class AqliEdgeModelCapabilityReadiness {
+  const AqliEdgeModelCapabilityReadiness({
+    required this.modelId,
+    required this.operationId,
+    required this.modelRegistered,
+    required this.modelSupportsOperation,
+    required this.targetCompatible,
+    required this.formatRegistered,
+    required this.backendAvailable,
+    required this.operationRunnable,
+    this.reason,
+  });
+
+  final String modelId;
+  final String operationId;
+  final bool modelRegistered;
+  final bool modelSupportsOperation;
+  final bool targetCompatible;
+  final bool formatRegistered;
+  final bool backendAvailable;
+  final bool operationRunnable;
+  final String? reason;
+
+  bool get ready =>
+      modelRegistered &&
+      modelSupportsOperation &&
+      targetCompatible &&
+      formatRegistered &&
+      backendAvailable &&
+      operationRunnable;
+}
+
 class AqliEdgeCapabilityManifest {
   const AqliEdgeCapabilityManifest({
     required this.schemaVersion,
@@ -351,6 +383,79 @@ class AqliEdgeCapabilityManifest {
       if (item.id == id) return item;
     }
     return null;
+  }
+
+  AqliEdgeModelCapabilityReadiness evaluateModelReadiness({
+    required String modelId,
+    required String operationId,
+    required String platform,
+    required String abi,
+  }) {
+    Map<String, Object?>? model;
+    for (final candidate in models) {
+      if (candidate['id'] == modelId) {
+        model = candidate;
+        break;
+      }
+    }
+    final operationCapability = operation(operationId);
+    final modelRegistered = schemaVersion == 2 && !isLegacyFallback && model != null;
+    final modelOperations = model == null
+        ? const <String>[]
+        : _stringList(model['operations'], 'model.operations');
+    final declaredModelIds = operationCapability?.modelIds ?? const <String>[];
+    final modelSupportsOperation = modelRegistered &&
+        modelOperations.contains(operationId) &&
+        (declaredModelIds.isEmpty || declaredModelIds.contains(modelId));
+
+    final targetAbis = _stringList(target['abis'], 'target.abis');
+    final targetCompatible =
+        target['platform'] == platform && targetAbis.contains(abi);
+
+    final modelFormat = model?['format'];
+    final modelRuntime = model?['runtime'];
+    final formatRegistered = formats.any(
+      (format) =>
+          format['id'] == modelFormat &&
+          format['policy'] == 'execution-priority',
+    );
+    AqliEdgeBackendCapability? backend;
+    for (final candidate in backends) {
+      if (candidate.id == modelRuntime) {
+        backend = candidate;
+        break;
+      }
+    }
+    final backendAvailable = backend?.available ?? false;
+    final operationRunnable = operationCapability?.isRunnable == true &&
+        operationCapability?.backend == modelRuntime;
+
+    String? reason;
+    if (!modelRegistered) {
+      reason = 'Model registry is unavailable; schema v2 is required';
+    } else if (!modelSupportsOperation) {
+      reason = 'Model "$modelId" does not declare operation "$operationId"';
+    } else if (!targetCompatible) {
+      reason = 'Manifest target does not match $platform/$abi';
+    } else if (!formatRegistered) {
+      reason = 'Model format is not registered for execution';
+    } else if (!backendAvailable) {
+      reason = 'Model runtime "$modelRuntime" is not linked and packaged';
+    } else if (!operationRunnable) {
+      reason = 'Operation "$operationId" is not runnable on model runtime "$modelRuntime"';
+    }
+
+    return AqliEdgeModelCapabilityReadiness(
+      modelId: modelId,
+      operationId: operationId,
+      modelRegistered: modelRegistered,
+      modelSupportsOperation: modelSupportsOperation,
+      targetCompatible: targetCompatible,
+      formatRegistered: formatRegistered,
+      backendAvailable: backendAvailable,
+      operationRunnable: operationRunnable,
+      reason: reason,
+    );
   }
 
   bool canRun(String id) => operation(id)?.isRunnable ?? false;
