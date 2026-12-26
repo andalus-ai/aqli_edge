@@ -182,6 +182,14 @@ from STT/TTS model readiness. Audio I/O must not mark STT/TTS verified.
 - Handle audio focus, route changes, interruptions and app lifecycle.
 - Add emulator tests where possible and physical-device evidence.
 
+#### M4.2 implementation slice
+
+The initial Android adapter uses `AudioRecord` and a pull-based binary `MethodChannel` protocol (`audioStartCapture`, `audioReadFrame`, `audioStopCapture`). Dart requests one PCM frame only when its stream has demand; there is no EventChannel producer queue. At most one frame can be in flight across the platform boundary, while `AudioRecord` uses a fixed-size native buffer. Frame payloads use the codec's typed byte-array representation, never JSON/base64.
+
+The plugin declares `RECORD_AUDIO` and returns a typed permission-denied error if the embedding application has not granted runtime permission. The host application remains responsible for presenting the runtime permission prompt before starting capture; the plugin does not display an unsolicited prompt. The first slice supports exact-rate PCM16 mono/stereo capture at requested rates accepted by Android and rejects unsupported configurations rather than silently relabeling audio.
+
+This slice does not yet claim audio-focus management, route/interruption recovery, automatic sample-rate conversion, physical-device verification, or iOS support. Those remain explicit follow-up work. A read already in flight when Dart pauses may complete as one retained frame; further reads stop until resume, so in-flight PCM remains bounded to one frame.
+
 ### M4.3 — iOS capture adapter
 
 - Implement microphone permission and capture using AVAudioSession/

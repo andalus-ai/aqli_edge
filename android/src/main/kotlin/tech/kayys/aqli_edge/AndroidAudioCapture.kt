@@ -1,0 +1,113 @@
+package tech.kayys.aqli_edge
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.SystemClock
+
+/**
+ * Demand-driven Android microphone capture.
+ *
+ * Dart requests exactly one frame at a time. This avoids an EventChannel
+ * backlog when a Dart listener pauses; AudioRecord itself remains the only
+ * producer-side buffer and is configured with a fixed buffer size.
+ */
+internal class AndroidAudioCapture {
+    private var recorder: AudioRecord? = null
+    private var sampleRateHz = 0
+    private var channelCount = 0
+    private var frameBytes = 0
+    private var sequence = 0L
+
+    @Synchronized
+    fun start(context: Context, arguments: Map<*, *>): Map<String, Any> {
+        if (recorder != null) throw AudioCaptureException("AQLI_EDGE_AUDIO_SESSION_BUSY", "An Android capture session is already active")
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            throw AudioCaptureException("AQLI_EDGE_AUDIO_PERMISSION_DENIED", "Microphone permission has not been granted by the host application")
+        }
+        val requestedRate = (arguments["sampleRateHz"] as? Number)?.toInt() ?: 16000
+        val requestedChannels = (arguments["channelCount"] as? Number)?.toInt() ?: 1
+        val requestedFrameBytes = (arguments["frameBytes"] as? Number)?.toInt()
+            ?: (requestedRate * 20 / 1000 * requestedChannels * 2)
+        val maxFrameBytes = (arguments["maxFrameBytes"] as? Number)?.toInt() ?: 8192
+        if (requestedRate !in 8000..48000 || requestedChannels !in 1..2 ||
+            requestedFrameBytes <= 0 || requestedFrameBytes > maxFrameBytes ||
+            requestedFrameBytes % (requestedChannels * 2) != 0) {
+            throw AudioCaptureException("AQLI_EDGE_AUDIO_UNSUPPORTED_FORMAT", "Requested PCM16 format or frame size is unsupported")
+        }
+        val channelMask = if (requestedChannels == 1) AudioFormat.CHANNEL_IN_MONO else AudioFormat.CHANNEL_IN_STEREO
+        val minBuffer = AudioRecord.getMinBufferSize(requestedRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
+        if (minBuffer <= 0) throw AudioCaptureException("AQLI_EDGE_AUDIO_UNSUPPORTED_FORMAT", "Android does not support the requested sample rate/channel configuration")
+        val nativeBufferBytes = maxOf(minBuffer, requestedFrameBytes * 2)
+        val candidate = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            requestedRate,
+            channelMask,
+            AudioFormat.ENCODING_PCM_16BIT,
+            nativeBufferBytes
+        )
+        if (candidate.state != AudioRecord.STATE_INITIALIZED) {
+            candidate.release()
+            throw AudioCaptureException("AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE", "Android AudioRecord could not be initialized")
+        }
+        try {
+            candidate.startRecording()
+            if (candidate.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                throw AudioCaptureException("AQLI_EDGE_AUDIO_INITIALIZATION_FAILED", "Android AudioRecord did not enter recording state")
+            }
+        } catch (error: Throwable) {
+            candidate.release()
+            throw error
+        }
+        recorder = candidate
+        sampleRateHz = requestedRate
+        channelCount = requestedChannels
+        frameBytes = requestedFrameBytes
+        sequence = 0L
+        return mapOf(
+            "sampleRateHz" to sampleRateHz,
+            "channelCount" to channelCount,
+            "encoding" to "pcm-s16le",
+            "frameBytes" to frameBytes,
+            "nativeBufferBytes" to nativeBufferBytes
+        )
+    }
+
+    fun readFrame(): Map<String, Any> {
+        val active = synchronized(this) {
+            recorder ?: throw AudioCaptureException("AQLI_EDGE_AUDIO_SESSION_NOT_ACTIVE", "No active Android capture session")
+        }
+        val payload = ByteArray(frameBytes)
+        var offset = 0
+        while (offset < payload.size) {
+            val count = active.read(payload, offset, payload.size - offset, AudioRecord.READ_BLOCKING)
+            if (count < 0) {
+                throw AudioCaptureException("AQLI_EDGE_AUDIO_IO_FAILURE", "AudioRecord read failed with code $count")
+            }
+            if (count == 0) continue
+            offset += count
+        }
+        val currentSequence = synchronized(this) { sequence++ }
+        return mapOf(
+            "sequence" to currentSequence,
+            "timestampMicros" to (SystemClock.elapsedRealtimeNanos() / 1000L),
+            "pcm" to payload
+        )
+    }
+
+    @Synchronized
+    fun stop() {
+        val active = recorder ?: return
+        recorder = null
+        runCatching { if (active.recordingState == AudioRecord.RECORDSTATE_RECORDING) active.stop() }
+        runCatching { active.release() }
+        sampleRateHz = 0
+        channelCount = 0
+        frameBytes = 0
+    }
+}
+
+internal class AudioCaptureException(val code: String, message: String) : Exception(message)
