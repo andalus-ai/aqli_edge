@@ -37,5 +37,6 @@ This is the concise repository policy index. Keep detailed architecture in docs.
 - [M8.5 Worker Leases and Recovery](docs/M8_5_WORKER_LEASES_AND_RECOVERY.md)
 - [M8.6 Durable Store Foundation](docs/M8_6_DURABLE_STORE_FOUNDATION.md)
 - [M8.6.1 SQLite Transactional Store](docs/M8_6_1_SQLITE_TRANSACTIONAL_STORE.md)
+- [M8.6.2 SQLite Fenced Worker Store](docs/M8_6_2_SQLITE_FENCED_WORKER_STORE.md)
 
 Missing linked docs must be created or the index corrected; do not silently ignore references.
