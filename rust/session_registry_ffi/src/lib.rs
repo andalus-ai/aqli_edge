@@ -276,6 +276,38 @@ mod tests {
     }
 
     #[test]
+    fn c_callback_runs_inside_an_acquired_session_lease() {
+        unsafe extern "C" fn callback(user_data: *mut c_void) -> u32 {
+            // SAFETY: the test passes a live pointer to a u32 for this call.
+            let value = unsafe { &mut *(user_data.cast::<u32>()) };
+            *value += 1;
+            AQLI_EDGE_REGISTRY_OK
+        }
+
+        let mut registry = std::ptr::null_mut();
+        // SAFETY: output pointer is valid local storage.
+        assert_eq!(unsafe { aqli_edge_registry_create(1, &mut registry) }, AQLI_EDGE_REGISTRY_OK);
+        let mut reservation = std::ptr::null_mut();
+        let mut handle = 0;
+        // SAFETY: registry and output pointers are live.
+        assert_eq!(unsafe { aqli_edge_registry_reserve(registry, &mut reservation, &mut handle) }, AQLI_EDGE_REGISTRY_OK);
+        let mut published = 0;
+        // SAFETY: reservation is consumed once.
+        assert_eq!(unsafe { aqli_edge_registry_publish(reservation, &mut published) }, AQLI_EDGE_REGISTRY_OK);
+        let mut lease = std::ptr::null_mut();
+        // SAFETY: registry and output pointer are live.
+        assert_eq!(unsafe { aqli_edge_registry_acquire(registry, handle, &mut lease) }, AQLI_EDGE_REGISTRY_OK);
+        let mut value = 41u32;
+        // SAFETY: lease, callback, and user data remain valid for the synchronous call.
+        assert_eq!(unsafe { aqli_edge_registry_with_operation(lease, Some(callback), (&mut value as *mut u32).cast()) }, AQLI_EDGE_REGISTRY_OK);
+        assert_eq!(value, 42);
+        // SAFETY: lease is consumed once; no users remain before close/destroy.
+        assert_eq!(unsafe { aqli_edge_registry_release(lease) }, AQLI_EDGE_REGISTRY_OK);
+        assert_eq!(unsafe { aqli_edge_registry_close(registry, handle) }, AQLI_EDGE_REGISTRY_OK);
+        assert_eq!(unsafe { aqli_edge_registry_destroy(registry) }, AQLI_EDGE_REGISTRY_OK);
+    }
+
+    #[test]
     fn invalid_arguments_are_reported_without_panicking() {
         // SAFETY: null pointers are explicitly rejected before dereference.
         assert_eq!(
