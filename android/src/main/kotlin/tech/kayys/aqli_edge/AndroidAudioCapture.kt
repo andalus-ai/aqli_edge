@@ -21,6 +21,7 @@ internal class AndroidAudioCapture {
     private var channelCount = 0
     private var frameBytes = 0
     private var sequence = 0L
+    private var generation = 0L
 
     @Synchronized
     fun start(context: Context, arguments: Map<*, *>): Map<String, Any> {
@@ -77,20 +78,39 @@ internal class AndroidAudioCapture {
     }
 
     fun readFrame(): Map<String, Any> {
-        val active = synchronized(this) {
-            recorder ?: throw AudioCaptureException("AQLI_EDGE_AUDIO_SESSION_NOT_ACTIVE", "No active Android capture session")
+        val snapshot = synchronized(this) {
+            val active = recorder ?: throw AudioCaptureException("AQLI_EDGE_AUDIO_SESSION_NOT_ACTIVE", "No active Android capture session")
+            Triple(active, frameBytes, generation)
         }
-        val payload = ByteArray(frameBytes)
+        val active = snapshot.first
+        val expectedBytes = snapshot.second
+        val sessionGeneration = snapshot.third
+        val payload = ByteArray(expectedBytes)
         var offset = 0
         while (offset < payload.size) {
-            val count = active.read(payload, offset, payload.size - offset, AudioRecord.READ_BLOCKING)
-            if (count < 0) {
-                throw AudioCaptureException("AQLI_EDGE_AUDIO_IO_FAILURE", "AudioRecord read failed with code $count")
+            synchronized(this) {
+                if (recorder !== active || generation != sessionGeneration) {
+                    throw AudioCaptureException("AQLI_EDGE_AUDIO_CANCELLED", "Audio capture was stopped while a frame was being read")
+                }
             }
-            if (count == 0) continue
-            offset += count
+            // Non-blocking reads let stop() invalidate the session without
+            // waiting behind a blocked read on the Flutter method executor.
+            val count = active.read(payload, offset, payload.size - offset, AudioRecord.READ_NON_BLOCKING)
+            when {
+                count > 0 -> offset += count
+                count == AudioRecord.ERROR_DEAD_OBJECT ->
+                    throw AudioCaptureException("AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE", "Audio input device was disconnected")
+                count < 0 ->
+                    throw AudioCaptureException("AQLI_EDGE_AUDIO_IO_FAILURE", "AudioRecord read failed with code $count")
+                else -> Thread.sleep(2)
+            }
         }
-        val currentSequence = synchronized(this) { sequence++ }
+        val currentSequence = synchronized(this) {
+            if (recorder !== active || generation != sessionGeneration) {
+                throw AudioCaptureException("AQLI_EDGE_AUDIO_CANCELLED", "Audio capture was stopped while a frame was being read")
+            }
+            sequence++
+        } - 1
         return mapOf(
             "sequence" to currentSequence,
             "timestampMicros" to (SystemClock.elapsedRealtimeNanos() / 1000L),
@@ -102,6 +122,7 @@ internal class AndroidAudioCapture {
     fun stop() {
         val active = recorder ?: return
         recorder = null
+        generation++
         runCatching { if (active.recordingState == AudioRecord.RECORDSTATE_RECORDING) active.stop() }
         runCatching { active.release() }
         sampleRateHz = 0

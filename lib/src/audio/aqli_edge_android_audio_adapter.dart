@@ -19,6 +19,7 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
   StreamController<AqliEdgeAudioFrame>? _controller;
   bool _paused = false;
   bool _pumping = false;
+  Future<void>? _stopFuture;
   AqliEdgeAudioFrame? _pendingFrame;
 
   @override
@@ -26,14 +27,23 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
     AqliEdgeAudioCaptureRequest request,
   ) async {
     request.validate();
-    if (_active) {
+    if (_active || _stopFuture != null) {
       throw const AqliEdgeAudioException(
         AqliEdgeAudioErrorCode.sessionBusy,
         'Android capture is already active',
       );
     }
     try {
-      await _channel.invokeMapMethod<Object?, Object?>(
+      final permissionGranted = await _channel.invokeMethod<bool>(
+        'audioRequestPermission',
+      );
+      if (permissionGranted != true) {
+        throw const AqliEdgeAudioException(
+          AqliEdgeAudioErrorCode.permissionDenied,
+          'Microphone permission was not granted',
+        );
+      }
+      final negotiated = await _channel.invokeMapMethod<Object?, Object?>(
         'audioStartCapture',
         <String, Object>{
           ...request.format.toMap(),
@@ -43,8 +53,21 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
           'overflowPolicy': request.overflowPolicy.name,
         },
       );
+      if (negotiated == null ||
+          negotiated['sampleRateHz'] != request.format.sampleRateHz ||
+          negotiated['channelCount'] != request.format.channelCount ||
+          negotiated['encoding'] != 'pcm-s16le' ||
+          negotiated['frameBytes'] != request.expectedFrameBytes) {
+        // Native startup may already have acquired the microphone. Roll it
+        // back before exposing a stream with an unverified format contract.
+        await _channel.invokeMethod<void>('audioStopCapture');
+        throw const AqliEdgeAudioException(
+          AqliEdgeAudioErrorCode.unsupportedFormat,
+          'Android did not confirm the requested PCM capture format',
+        );
+      }
       _active = true;
-    _format = request.format;
+      _format = request.format;
     } on PlatformException catch (error) {
       throw _mapPlatformError(error);
     }
@@ -126,18 +149,27 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
   AqliEdgeAudioFormat? _format;
 
   @override
-  Future<void> stopCapture() async {
-    if (!_active) return;
-    await _channel.invokeMethod<void>('audioStopCapture');
+  Future<void> stopCapture() {
+    if (_stopFuture != null) return _stopFuture!;
+    if (!_active) return Future<void>.value();
+    // Close the Dart-side demand gate before crossing the platform boundary;
+    // no new read may be scheduled while native stop is in progress.
     _active = false;
     _pendingFrame = null;
     _format = null;
+    final stopping = _channel.invokeMethod<void>('audioStopCapture');
+    _stopFuture = stopping.whenComplete(() {
+      _stopFuture = null;
+    });
+    return _stopFuture!;
   }
 
   AqliEdgeAudioException _mapPlatformError(PlatformException error) {
     final code = switch (error.code) {
       'AQLI_EDGE_AUDIO_PERMISSION_DENIED' =>
         AqliEdgeAudioErrorCode.permissionDenied,
+      'AQLI_EDGE_AUDIO_PERMISSION_RESTRICTED' =>
+        AqliEdgeAudioErrorCode.permissionRestricted,
       'AQLI_EDGE_AUDIO_UNSUPPORTED_FORMAT' =>
         AqliEdgeAudioErrorCode.unsupportedFormat,
       'AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE' =>
@@ -146,6 +178,7 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
         AqliEdgeAudioErrorCode.sessionBusy,
       'AQLI_EDGE_AUDIO_BUFFER_OVERFLOW' =>
         AqliEdgeAudioErrorCode.bufferOverflow,
+      'AQLI_EDGE_AUDIO_CANCELLED' => AqliEdgeAudioErrorCode.cancelled,
       'AQLI_EDGE_AUDIO_IO_FAILURE' => AqliEdgeAudioErrorCode.ioFailure,
       _ => AqliEdgeAudioErrorCode.platformFailure,
     };
