@@ -234,6 +234,28 @@ void main() {
       expect((await db.query('tasks')).single['output_ref'], 'artifact-output-1');
     });
 
+
+    test('cancels queued work without waiting for a worker and releases capacity', () async {
+      expect(await store.requestCancellation(
+        taskId: AqliEdgeTaskId('worker-task-1'),
+        requestedAt: DateTime.utc(2026, 12, 26, 1, 2),
+      ), isTrue);
+
+      expect((await db.query('tasks')).single['status'], 'cancelled');
+      expect((await db.query('resource_reservations')).single['state'], 'released');
+      expect(await db.query('worker_leases'), isEmpty);
+      expect(await store.claimNext(
+        ownerId: 'worker-a',
+        now: DateTime.utc(2026, 12, 26, 1, 2, 1),
+        leaseExpiresAt: DateTime.utc(2026, 12, 26, 1, 3),
+      ), isNull);
+      expect(await db.query(
+        'outbox_events',
+        where: 'event_type = ?',
+        whereArgs: ['cancelled'],
+      ), hasLength(1));
+    });
+
     test('cancellation request wins a race with completion', () async {
       final lease = (await store.claimNext(
         ownerId: 'worker-a',
