@@ -49,7 +49,7 @@ Future<void> prepare(Database db) async {
   final transactional = AqliEdgeSqliteTransactionalTaskStore(db);
   await transactional.acceptAtomically(AqliEdgeAcceptCommand(
     request: request(),
-    requestFingerprint: 'a' * 64,
+    requestFingerprint: List.filled(64, 'a').join(),
     acceptedAt: acceptedAt,
     acceptedEventId: 'accepted-1',
   ));
