@@ -112,6 +112,14 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
       await _controller?.close();
     } finally {
       _pumping = false;
+      // If pause/resume raced an in-flight read, flush its single retained
+      // frame now and restart demand-driven reads.
+      if (_active && !_paused && !(_controller?.isClosed ?? true)) {
+        final pending = _pendingFrame;
+        _pendingFrame = null;
+        if (pending != null) _controller?.add(pending);
+        scheduleMicrotask(() => unawaited(_pump()));
+      }
     }
   }
 
