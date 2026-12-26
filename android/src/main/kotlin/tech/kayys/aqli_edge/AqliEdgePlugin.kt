@@ -1,6 +1,10 @@
 package tech.kayys.aqli_edge
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
@@ -34,8 +38,13 @@ open class AqliEdgePlugin :
     private var nativeLoaded = false
     private var nativeLoadError: String? = "native runtime not loaded yet"
     private var appNativeLibraryDirectory: File? = null
+    private lateinit var applicationContext: Context
+    private val audioCapture = AndroidAudioCapture()
+    private val audioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        applicationContext = flutterPluginBinding.applicationContext
         appNativeLibraryDirectory = File(flutterPluginBinding.applicationContext.applicationInfo.nativeLibraryDir)
         nativeLoaded = loadNativeRuntime()
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "aqli_edge")
@@ -46,7 +55,34 @@ open class AqliEdgePlugin :
         call: MethodCall,
         result: Result
     ) {
-        if (call.method == "getPlatformVersion") {
+        if (call.method == "audioStartCapture") {
+            val arguments = call.arguments as? Map<*, *> ?: emptyMap<Any, Any>()
+            try {
+                result.success(audioCapture.start(applicationContext, arguments))
+            } catch (error: AudioCaptureException) {
+                result.error(error.code, error.message, null)
+            } catch (error: SecurityException) {
+                result.error("AQLI_EDGE_AUDIO_PERMISSION_DENIED", error.message, null)
+            } catch (error: Throwable) {
+                result.error("AQLI_EDGE_AUDIO_INITIALIZATION_FAILED", error.message, null)
+            }
+        } else if (call.method == "audioReadFrame") {
+            audioExecutor.execute {
+                try {
+                    val frame = audioCapture.readFrame()
+                    mainHandler.post { result.success(frame) }
+                } catch (error: AudioCaptureException) {
+                    mainHandler.post { result.error(error.code, error.message, null) }
+                } catch (error: Throwable) {
+                    mainHandler.post { result.error("AQLI_EDGE_AUDIO_IO_FAILURE", error.message, null) }
+                }
+            }
+        } else if (call.method == "audioStopCapture") {
+            audioExecutor.execute {
+                audioCapture.stop()
+                mainHandler.post { result.success(null) }
+            }
+        } else if (call.method == "getPlatformVersion") {
             result.success("Android ${android.os.Build.VERSION.RELEASE}")
         } else if (call.method == "getRuntimeProfile") {
             result.success(runtimeProfile())
@@ -555,6 +591,8 @@ open class AqliEdgePlugin :
             runCatching { nativeCloseModelCache() }
         }
         channel.setMethodCallHandler(null)
+        audioExecutor.execute { audioCapture.stop() }
+        audioExecutor.shutdown()
     }
 
     private companion object {
