@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/andalus-ai/aqli_edge/blob/main/assets/aqli_edge_capability.schema.json",
   "title": "Aqli Edge Capability Manifest",
-  "description": "Versioned, generated declaration of model formats, execution backends, operations and verified platform availability. A declaration alone never implies an operation is runnable.",
+  "description": "Versioned, generated declaration of LiteRT and ONNX model formats, execution backends, operations and verified platform availability.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -89,9 +89,7 @@
           "id": {
             "enum": [
               "litert",
-              "onnx",
-              "safetensors",
-              "gguf"
+              "onnx"   
             ]
           },
           "policy": {
@@ -370,6 +368,105 @@
             "models"
           ]
         }
+      }
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "family",
+          "format",
+          "runtime",
+          "operations"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "family": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "enum": [
+              "litert",
+              "onnx"
+            ]
+          },
+          "runtime": {
+            "enum": [
+              "litert",
+              "litert-lm",
+              "onnx-runtime"
+            ]
+          },
+          "operations": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "inputContract": {
+            "type": "string"
+          },
+          "outputContract": {
+            "type": "string"
+          },
+          "preprocessing": {
+            "type": "string"
+          },
+          "tokenizer": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "litert"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "runtime": {
+                  "enum": [
+                    "litert",
+                    "litert-lm"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "format": {
+                  "const": "onnx"
+                }
+              },
+              "required": [
+                "format"
+              ]
+            },
+            "then": {
+              "properties": {
+                "runtime": {
+                  "const": "onnx-runtime"
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]

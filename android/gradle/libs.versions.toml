@@ -1,0 +1,8 @@
+[versions]
+# Reviewed against upstream release metadata on 2026-12-26.
+litert = "2.5.0"
+onnxruntime = "1.32.0"
+
+[libraries]
+litert-android = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }

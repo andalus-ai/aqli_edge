@@ -26,20 +26,6 @@
       "extensions": [
         ".onnx"
       ]
-    },
-    {
-      "id": "safetensors",
-      "policy": "import-only",
-      "extensions": [
-        ".safetensors"
-      ]
-    },
-    {
-      "id": "gguf",
-      "policy": "deferred",
-      "extensions": [
-        ".gguf"
-      ]
     }
   ],
   "backends": [

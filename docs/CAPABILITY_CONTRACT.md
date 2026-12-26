@@ -7,7 +7,7 @@ that a model can run.
 
 ## Schema versions
 
-- Schema v1 remains readable for migration.
+- Schema v1 remains readable for migration when it declares only the currently supported LiteRT/ONNX formats; legacy entries declaring removed formats fail closed.
 - Schema v2 is emitted by this package and requires a top-level `models`
   array. Model requirements are explicit and do not imply runtime availability.
 
@@ -27,11 +27,11 @@ streaming flags are only meaningful when the operation is runnable.
 
 ## Runtime and format policy
 
-- LiteRT and ONNX Runtime are independent execution backends.
+- LiteRT and ONNX Runtime are the only supported model execution backends.
 - LiteRT-LM is a distinct backend path for supported generative models; it is
   not implied by generic LiteRT support.
-- Safetensors is import/interchange only. It is not an execution backend.
-- GGUF is deferred from the mobile execution profile.
+- GGUF and Safetensors are out of scope and must not appear in manifests,
+  importers, build options, or runtime APIs.
 - A format extension or model-family label is not sufficient evidence of
   compatibility. Model requirements must identify the runtime and the
   operation-specific input/output and preprocessing contracts.

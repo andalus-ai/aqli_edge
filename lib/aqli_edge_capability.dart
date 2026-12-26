@@ -135,9 +135,31 @@ class AqliEdgeCapabilityManifest {
     }
 
     final formats = _mapList(map['formats'], 'formats');
-    final backendMaps = _mapList(map['backends'], 'backends');
-    for (final backendMap in backendMaps) {
-      _allowKeys(backendMap, const {
+    final backends = _mapList(map['backends'], 'backends')
+        .map(AqliEdgeBackendCapability.fromMap)
+        .toList(growable: false);
+    final operations = _mapList(map['operations'], 'operations')
+        .map(AqliEdgeOperationCapability.fromMap)
+        .toList(growable: false);
+    final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
+    if (version == 2 && !map.containsKey('models')) {
+      throw const FormatException('Schema v2 requires a models array');
+    }
+    final models = _mapList(map['models'] ?? const [], 'models');
+
+    _requireUniqueIds(formats, 'formats');
+    _requireUniqueIds(models, 'models');
+    _requireUniqueIds(backends, 'backends');
+    _requireUniqueIds(operations, 'operations');
+    for (final format in formats) {
+      _allowKeys(format, const {'id', 'policy', 'extensions'}, 'format');
+      _requireOneOf(format, 'id', const {'litert', 'onnx'});
+      _requireOneOf(format, 'policy', const {'execution-priority'});
+      _stringList(format['extensions'], 'format.extensions');
+    }
+    for (final backend in backends) {
+      _requireOneOf(backend, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
+      _allowKeys(backend, const {
         'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
       }, 'backend');
       _requireOneOf(backendMap, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
