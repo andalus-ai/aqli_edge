@@ -33,6 +33,15 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
       );
     }
     try {
+      final permissionGranted = await _channel.invokeMethod<bool>(
+        'audioRequestPermission',
+      );
+      if (permissionGranted != true) {
+        throw const AqliEdgeAudioException(
+          AqliEdgeAudioErrorCode.permissionDenied,
+          'Microphone permission was not granted',
+        );
+      }
       await _channel.invokeMapMethod<Object?, Object?>(
         'audioStartCapture',
         <String, Object>{
