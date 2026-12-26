@@ -14,8 +14,11 @@ be conflated:
    runnable, and verified for one platform/ABI.
 
 The JSON Schema in `assets/aqli_edge_capability.schema.json` defines the
-contract. The Aqli builder is the authority that generates manifests for each
-target. Hand-edited or stale generated manifests must not be treated as proof
+contract. Schema v1 remains readable for existing generated manifests. Schema
+v2 adds an explicit model requirement registry (model family, executable
+format/runtime, supported operations, and optional input/output preprocessing
+contracts); v2 manifests must include that registry. The Aqli builder is the
+authority that generates manifests for each target. Hand-edited or stale generated manifests must not be treated as proof
 of runtime capability.
 
 ## Mobile/edge priorities
