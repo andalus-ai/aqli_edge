@@ -37,10 +37,30 @@ CREATE TABLE execution_plans (
   capability_snapshot_id TEXT NOT NULL,
   created_at_us INTEGER NOT NULL CHECK (created_at_us >= 0)
 );
+CREATE TABLE capacity_snapshots (
+  snapshot_id TEXT PRIMARY KEY,
+  captured_at_us INTEGER NOT NULL CHECK (captured_at_us >= 0),
+  expires_at_us INTEGER NOT NULL CHECK (expires_at_us > captured_at_us),
+  memory_capacity_bytes INTEGER NOT NULL CHECK (memory_capacity_bytes >= 0),
+  cpu_capacity_slots INTEGER NOT NULL CHECK (cpu_capacity_slots >= 0),
+  accelerator_capacity INTEGER NOT NULL CHECK (accelerator_capacity >= 0)
+);
+CREATE TABLE capacity_backend_limits (
+  snapshot_id TEXT NOT NULL REFERENCES capacity_snapshots(snapshot_id) ON DELETE RESTRICT,
+  backend_id TEXT NOT NULL,
+  session_capacity INTEGER NOT NULL CHECK (session_capacity >= 0),
+  PRIMARY KEY (snapshot_id, backend_id)
+);
+CREATE TABLE capacity_accelerator_limits (
+  snapshot_id TEXT NOT NULL REFERENCES capacity_snapshots(snapshot_id) ON DELETE RESTRICT,
+  accelerator_id TEXT NOT NULL,
+  slot_capacity INTEGER NOT NULL CHECK (slot_capacity >= 0),
+  PRIMARY KEY (snapshot_id, accelerator_id)
+);
 CREATE TABLE resource_reservations (
   reservation_id TEXT PRIMARY KEY,
   task_id TEXT NOT NULL UNIQUE REFERENCES tasks(task_id) ON DELETE RESTRICT,
-  capacity_snapshot_id TEXT NOT NULL,
+  capacity_snapshot_id TEXT NOT NULL REFERENCES capacity_snapshots(snapshot_id) ON DELETE RESTRICT,
   memory_bytes INTEGER NOT NULL CHECK (memory_bytes >= 0),
   cpu_slots INTEGER NOT NULL CHECK (cpu_slots >= 0),
   accelerator_id TEXT,
