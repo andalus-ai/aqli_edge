@@ -87,7 +87,7 @@ static int test_model_inspection_cache_concurrent_snapshots(void) {
       for (j = 0; j < i; j++) {
         (void)pthread_join(threads[j], NULL);
       }
-      fprintf(stderr, "failed to create inspection-cache worker %d\\n", i);
+      fprintf(stderr, "failed to create inspection-cache worker %d\n", i);
       return 0;
     }
   }
