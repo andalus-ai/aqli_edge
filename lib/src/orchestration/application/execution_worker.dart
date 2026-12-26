@@ -330,6 +330,8 @@ final class AqliEdgeExecutionWorker {
         return AqliEdgeWorkerDisposition.cancelled;
       case AqliEdgeLeaseMutation.taskTerminal:
         return AqliEdgeWorkerDisposition.idle;
+      case AqliEdgeLeaseMutation.checkpointConflict:
+        return AqliEdgeWorkerDisposition.failed;
     }
   }
 }
