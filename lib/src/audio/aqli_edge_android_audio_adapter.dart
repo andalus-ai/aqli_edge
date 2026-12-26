@@ -27,7 +27,7 @@ class AqliEdgeAndroidAudioAdapter implements AqliEdgeAudioAdapter {
     AqliEdgeAudioCaptureRequest request,
   ) async {
     request.validate();
-    if (_active) {
+    if (_active || _stopFuture != null) {
       throw const AqliEdgeAudioException(
         AqliEdgeAudioErrorCode.sessionBusy,
         'Android capture is already active',
