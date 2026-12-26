@@ -37,7 +37,7 @@ final class AqliEdgeWorkerLease {
   final String reservationId;
 }
 
-enum AqliEdgeLeaseMutation { applied, leaseLost, taskCancelled, taskTerminal }
+enum AqliEdgeLeaseMutation { applied, leaseLost, taskCancelled, taskTerminal, checkpointConflict }
 
 enum AqliEdgeWorkerDisposition {
   idle,
@@ -114,7 +114,15 @@ abstract interface class AqliEdgeWorkerStore {
     required DateTime leaseExpiresAt,
   });
 
-  Future<bool> isCancellationRequested(AqliEdgeWorkerLease lease);
+  Future<bool> isCancellationRequested(
+    AqliEdgeWorkerLease lease, {
+    required DateTime now,
+  });
+
+  Future<bool> requestCancellation({
+    required AqliEdgeTaskId taskId,
+    required DateTime requestedAt,
+  });
 
   Future<AqliEdgeLeaseMutation> recordCheckpoint({
     required AqliEdgeWorkerLease lease,
@@ -183,7 +191,7 @@ final class AqliEdgeWorkerContext {
 
   Future<void> throwIfCancelled() async {
     cancellationToken.throwIfCancelled();
-    final requested = await _store.isCancellationRequested(lease)
+    final requested = await _store.isCancellationRequested(lease, now: _utcNow())
         .catchError((Object error) => throw _persistenceError(error));
     if (requested) {
       cancellationToken.cancel();
@@ -204,7 +212,9 @@ final class AqliEdgeWorkerContext {
       AqliEdgeOrchestrationException(
         code: result == AqliEdgeLeaseMutation.taskCancelled
             ? AqliEdgeOrchestrationErrorCode.cancelled
-            : AqliEdgeOrchestrationErrorCode.persistenceUnavailable,
+            : result == AqliEdgeLeaseMutation.checkpointConflict
+                ? AqliEdgeOrchestrationErrorCode.invalidTask
+                : AqliEdgeOrchestrationErrorCode.persistenceUnavailable,
         message: 'Worker lease no longer authorizes mutation: ${result.name}',
         taskId: lease.taskId.value,
         retryable: result == AqliEdgeLeaseMutation.leaseLost,
