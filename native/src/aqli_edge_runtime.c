@@ -12,7 +12,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include <stdatomic.h>
+#include <pthread.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -372,20 +372,29 @@ static unsigned long long tokenizer_index_cache_hits;
 static unsigned long long tokenizer_index_cache_misses;
 static unsigned long long tokenizer_index_cache_builds;
 static unsigned long long tokenizer_index_cache_evictions;
-#if !defined(_WIN32)
-static atomic_flag text_file_cache_lock_flag = ATOMIC_FLAG_INIT;
+/* Process-wide cache metadata lock. Static initialization avoids a
+ * first-use race and the OS mutex avoids an unbounded busy-spin while another
+ * thread performs cache bookkeeping. This lock does not protect the session
+ * table or model-inspection cache. */
+#if defined(_WIN32)
+static SRWLOCK text_file_cache_lock = SRWLOCK_INIT;
+#else
+static pthread_mutex_t text_file_cache_lock = PTHREAD_MUTEX_INITIALIZER;
 #endif
 
 static void lock_text_file_cache(void) {
-#if !defined(_WIN32)
-  while (atomic_flag_test_and_set(&text_file_cache_lock_flag)) {
-  }
+#if defined(_WIN32)
+  AcquireSRWLockExclusive(&text_file_cache_lock);
+#else
+  (void)pthread_mutex_lock(&text_file_cache_lock);
 #endif
 }
 
 static void unlock_text_file_cache(void) {
-#if !defined(_WIN32)
-  atomic_flag_clear(&text_file_cache_lock_flag);
+#if defined(_WIN32)
+  ReleaseSRWLockExclusive(&text_file_cache_lock);
+#else
+  (void)pthread_mutex_unlock(&text_file_cache_lock);
 #endif
 }
 
