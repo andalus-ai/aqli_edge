@@ -10,7 +10,8 @@ repository, its CLI/JVM runtime, builder scripts, services, or generated files.
 See [Project boundary](docs/PROJECT_BOUNDARY.md),
 [Capability contract](docs/CAPABILITY_CONTRACT.md),
 [M4 offline audio foundation](docs/M4_OFFLINE_AUDIO_FOUNDATION.md), and
-[M8 unified edge orchestration](docs/M8_UNIFIED_EDGE_ORCHESTRATION.md).
+[M8 unified edge orchestration](docs/M8_UNIFIED_EDGE_ORCHESTRATION.md), and
+[M8.1 domain contracts](docs/M8_1_DOMAIN_CONTRACTS.md).
 
 ## Supported execution stack
 
