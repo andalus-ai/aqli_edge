@@ -112,11 +112,21 @@ internal class AndroidAudioCapture {
             abandonAudioFocus()
             throw error
         }
+        try {
+            manager.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
+            audioDeviceCallbackRegistered = true
+        } catch (error: Throwable) {
+            runCatching { candidate.stop() }
+            candidate.release()
+            abandonAudioFocus()
+            throw AudioCaptureException(
+                "AQLI_EDGE_AUDIO_INITIALIZATION_FAILED",
+                "Could not monitor Android microphone route changes: ${error.message}"
+            )
+        }
         terminalFailure = null
         recorder = candidate
         routedInputDeviceId = candidate.routedDevice?.takeIf { it.isSource }?.id
-        manager.registerAudioDeviceCallback(audioDeviceCallback, Handler(Looper.getMainLooper()))
-        audioDeviceCallbackRegistered = true
         sampleRateHz = requestedRate
         channelCount = requestedChannels
         frameBytes = requestedFrameBytes
@@ -186,7 +196,6 @@ internal class AndroidAudioCapture {
                 runCatching { active.release() }
             }
             unregisterAudioDeviceCallback()
-            unregisterAudioDeviceCallback()
             abandonAudioFocus()
             sampleRateHz = 0
             channelCount = 0
@@ -215,6 +224,9 @@ internal class AndroidAudioCapture {
         generation++
         runCatching { if (active.recordingState == AudioRecord.RECORDSTATE_RECORDING) active.stop() }
         runCatching { active.release() }
+        unregisterAudioDeviceCallback()
+        abandonAudioFocus()
+        terminalFailure = null
         sampleRateHz = 0
         channelCount = 0
         frameBytes = 0
