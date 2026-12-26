@@ -46,6 +46,51 @@ Map<String, Object?> sample({
       'artifacts': [],
     };
 
+
+Map<String, Object?> modelReadinessSample({
+  bool backendLinked = true,
+  bool backendPackaged = true,
+  bool operationRunnable = true,
+}) => {
+  'schemaVersion': 2,
+  'runtime': {'name': 'aqli_edge', 'version': '1', 'origin': 'builder'},
+  'target': {'platform': 'android', 'abis': ['arm64-v8a']},
+  'formats': [
+    {'id': 'litert', 'policy': 'execution-priority'},
+  ],
+  'backends': [
+    {
+      'id': 'litert',
+      'linked': backendLinked,
+      'packaged': backendPackaged,
+      'verified': false,
+    },
+  ],
+  'operations': [
+    {
+      'id': 'embeddings',
+      'declared': true,
+      'available': operationRunnable,
+      'compatible': operationRunnable,
+      'runnable': operationRunnable,
+      'verified': false,
+      'offline': false,
+      'backend': 'litert',
+      'modelIds': ['embeddinggemma-litert'],
+    },
+  ],
+  'models': [
+    {
+      'id': 'embeddinggemma-litert',
+      'family': 'embeddinggemma',
+      'format': 'litert',
+      'runtime': 'litert',
+      'operations': ['embeddings'],
+    },
+  ],
+  'artifacts': [],
+};
+
 void main() {
   test('parses readiness without conflating runnable, verified and offline',
       () {
@@ -370,4 +415,95 @@ void main() {
     );
     expect(manifest.canRun('text-generation'), isFalse);
   });
+
+  test('model readiness requires registry, operation, backend and exact target', () {
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(
+      modelReadinessSample(),
+    );
+    final readiness = manifest.evaluateModelReadiness(
+      modelId: 'embeddinggemma-litert',
+      operationId: 'embeddings',
+      platform: 'android',
+      abi: 'arm64-v8a',
+    );
+    expect(readiness.ready, isTrue);
+    expect(readiness.reason, isNull);
+  });
+
+  test('model readiness rejects unknown model and undeclared operation', () {
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(
+      modelReadinessSample(),
+    );
+    final unknownModel = manifest.evaluateModelReadiness(
+      modelId: 'missing-model',
+      operationId: 'embeddings',
+      platform: 'android',
+      abi: 'arm64-v8a',
+    );
+    final unsupportedOperation = manifest.evaluateModelReadiness(
+      modelId: 'embeddinggemma-litert',
+      operationId: 'speech-to-text',
+      platform: 'android',
+      abi: 'arm64-v8a',
+    );
+    expect(unknownModel.ready, isFalse);
+    expect(unknownModel.reason, contains('schema v2'));
+    expect(unsupportedOperation.ready, isFalse);
+    expect(unsupportedOperation.reason, contains('does not declare operation'));
+  });
+
+  test('model readiness rejects target ABI or platform mismatch', () {
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(
+      modelReadinessSample(),
+    );
+    final wrongAbi = manifest.evaluateModelReadiness(
+      modelId: 'embeddinggemma-litert',
+      operationId: 'embeddings',
+      platform: 'android',
+      abi: 'x86_64',
+    );
+    final wrongPlatform = manifest.evaluateModelReadiness(
+      modelId: 'embeddinggemma-litert',
+      operationId: 'embeddings',
+      platform: 'ios',
+      abi: 'arm64',
+    );
+    expect(wrongAbi.ready, isFalse);
+    expect(wrongPlatform.ready, isFalse);
+  });
+
+  test('model readiness rejects unavailable backend and non-runnable operation', () {
+    final unavailableBackend = AqliEdgeCapabilityManifest.fromJsonMap(
+      modelReadinessSample(backendLinked: false, backendPackaged: false),
+    ).evaluateModelReadiness(
+      modelId: 'embeddinggemma-litert',
+      operationId: 'embeddings',
+      platform: 'android',
+      abi: 'arm64-v8a',
+    );
+    final nonRunnableOperation = AqliEdgeCapabilityManifest.fromJsonMap(
+      modelReadinessSample(operationRunnable: false),
+    ).evaluateModelReadiness(
+      modelId: 'embeddinggemma-litert',
+      operationId: 'embeddings',
+      platform: 'android',
+      abi: 'arm64-v8a',
+    );
+    expect(unavailableBackend.ready, isFalse);
+    expect(unavailableBackend.reason, contains('not linked and packaged'));
+    expect(nonRunnableOperation.ready, isFalse);
+  });
+
+  test('schema v1 never reports model-registry readiness', () {
+    final legacy = AqliEdgeCapabilityManifest.fromJsonMap(sample());
+    final readiness = legacy.evaluateModelReadiness(
+      modelId: 'embeddinggemma-litert',
+      operationId: 'text-generation',
+      platform: 'android',
+      abi: 'arm64-v8a',
+    );
+    expect(readiness.ready, isFalse);
+    expect(readiness.modelRegistered, isFalse);
+  });
+
 }
