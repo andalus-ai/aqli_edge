@@ -43,6 +43,11 @@ final class AqliEdgeSqliteDatabase {
         },
       ),
     );
+    final foreignKeys = await database.rawQuery('PRAGMA foreign_keys');
+    if (foreignKeys.isEmpty || foreignKeys.single.values.single != 1) {
+      await database.close();
+      throw StateError('SQLite foreign-key enforcement is not enabled');
+    }
     await _verifySchema(database);
     return database;
   }
