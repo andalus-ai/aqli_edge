@@ -57,9 +57,10 @@ final class AqliEdgePipelineRequest {
     required this.inputContract,
     required this.entryStage,
     required this.outputStage,
-    this.constraints = const AqliEdgeTaskConstraints(),
+    AqliEdgeTaskConstraints? constraints,
     this.transaction = const AqliEdgeTransactionPolicy(),
-  }) : stages = List.unmodifiable(stages),
+  }) : constraints = constraints ?? AqliEdgeTaskConstraints(),
+       stages = List.unmodifiable(stages),
        edges = List.unmodifiable(edges) {
     constraints.validate();
     transaction.validate();
