@@ -59,7 +59,7 @@ final class AqliEdgeTransactionPolicy {
 }
 
 final class AqliEdgeTaskConstraints {
-  const AqliEdgeTaskConstraints({
+  AqliEdgeTaskConstraints({
     this.offlineRequired = true,
     this.verifiedOnly = true,
     this.streamingRequired = false,
@@ -67,9 +67,10 @@ final class AqliEdgeTaskConstraints {
     this.maxInputBytes,
     this.priority = AqliEdgeTaskPriority.normal,
     this.deadline,
-    this.allowedBackends = const {},
-    this.allowedModelIds = const {},
-  });
+    Set<String> allowedBackends = const {},
+    Set<AqliEdgeModelId> allowedModelIds = const {},
+  }) : allowedBackends = Set.unmodifiable(allowedBackends),
+       allowedModelIds = Set.unmodifiable(allowedModelIds);
 
   final bool offlineRequired;
   final bool verifiedOnly;
@@ -104,8 +105,8 @@ final class AqliEdgeTaskRequest {
     required this.inputContract,
     this.constraints = const AqliEdgeTaskConstraints(),
     this.transaction = const AqliEdgeTransactionPolicy(),
-    this.metadata = const {},
-  }) {
+    Map<String, Object> metadata = const {},
+  }) : metadata = Map.unmodifiable(metadata) {
     constraints.validate();
     transaction.validate();
     metadata.forEach((key, value) {
