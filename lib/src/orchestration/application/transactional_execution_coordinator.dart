@@ -46,7 +46,7 @@ final class AqliEdgeResourceReservationRequest {
     required this.capacitySnapshotId,
     required this.memoryBytes,
     required this.cpuSlots,
-    required this.backendSessions,
+    required Map<String, int> backendSessions,
     this.accelerator,
   }) : backendSessions = Map.unmodifiable(backendSessions) {
     _requireToken(capacitySnapshotId, 'capacitySnapshotId');
