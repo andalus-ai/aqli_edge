@@ -3,6 +3,7 @@ package tech.kayys.aqli_edge
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -22,6 +23,17 @@ internal class AndroidAudioCapture {
     private var frameBytes = 0
     private var sequence = 0L
     private var generation = 0L
+    private var audioManager: AudioManager? = null
+    private var audioFocusHeld = false
+    private var terminalFailure: AudioCaptureException? = null
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener { change ->
+        if (change <= AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            stopForInterruption(
+                "AQLI_EDGE_AUDIO_INTERRUPTED",
+                "Audio focus was lost while microphone capture was active"
+            )
+        }
+    }
 
     @Synchronized
     fun start(context: Context, arguments: Map<*, *>): Map<String, Any> {
@@ -43,15 +55,33 @@ internal class AndroidAudioCapture {
         val minBuffer = AudioRecord.getMinBufferSize(requestedRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuffer <= 0) throw AudioCaptureException("AQLI_EDGE_AUDIO_UNSUPPORTED_FORMAT", "Android does not support the requested sample rate/channel configuration")
         val nativeBufferBytes = maxOf(minBuffer, requestedFrameBytes * 2)
-        val candidate = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
-            requestedRate,
-            channelMask,
-            AudioFormat.ENCODING_PCM_16BIT,
-            nativeBufferBytes
+        val manager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: throw AudioCaptureException("AQLI_EDGE_AUDIO_INITIALIZATION_FAILED", "Android AudioManager is unavailable")
+        val focusResult = manager.requestAudioFocus(
+            audioFocusListener,
+            AudioManager.STREAM_VOICE_CALL,
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
         )
+        if (focusResult != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            throw AudioCaptureException("AQLI_EDGE_AUDIO_INTERRUPTED", "Android audio focus was not granted")
+        }
+        audioManager = manager
+        audioFocusHeld = true
+        val candidate = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                requestedRate,
+                channelMask,
+                AudioFormat.ENCODING_PCM_16BIT,
+                nativeBufferBytes
+            )
+        } catch (error: Throwable) {
+            abandonAudioFocus()
+            throw error
+        }
         if (candidate.state != AudioRecord.STATE_INITIALIZED) {
             candidate.release()
+            abandonAudioFocus()
             throw AudioCaptureException("AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE", "Android AudioRecord could not be initialized")
         }
         try {
@@ -61,8 +91,10 @@ internal class AndroidAudioCapture {
             }
         } catch (error: Throwable) {
             candidate.release()
+            abandonAudioFocus()
             throw error
         }
+        terminalFailure = null
         recorder = candidate
         sampleRateHz = requestedRate
         channelCount = requestedChannels
@@ -79,6 +111,7 @@ internal class AndroidAudioCapture {
 
     fun readFrame(): Map<String, Any> {
         val snapshot = synchronized(this) {
+            terminalFailure?.let { throw it }
             val active = recorder ?: throw AudioCaptureException("AQLI_EDGE_AUDIO_SESSION_NOT_ACTIVE", "No active Android capture session")
             Triple(active, frameBytes, generation)
         }
@@ -89,6 +122,7 @@ internal class AndroidAudioCapture {
         var offset = 0
         while (offset < payload.size) {
             synchronized(this) {
+                terminalFailure?.let { throw it }
                 if (recorder !== active || generation != sessionGeneration) {
                     throw AudioCaptureException("AQLI_EDGE_AUDIO_CANCELLED", "Audio capture was stopped while a frame was being read")
                 }
@@ -106,6 +140,7 @@ internal class AndroidAudioCapture {
             }
         }
         val currentSequence = synchronized(this) {
+            terminalFailure?.let { throw it }
             if (recorder !== active || generation != sessionGeneration) {
                 throw AudioCaptureException("AQLI_EDGE_AUDIO_CANCELLED", "Audio capture was stopped while a frame was being read")
             }
@@ -116,6 +151,31 @@ internal class AndroidAudioCapture {
             "timestampMicros" to (SystemClock.elapsedRealtimeNanos() / 1000L),
             "pcm" to payload
         )
+    }
+
+    private fun stopForInterruption(code: String, message: String) {
+        synchronized(this) {
+            if (recorder == null) return
+            terminalFailure = AudioCaptureException(code, message)
+            val active = recorder
+            recorder = null
+            generation++
+            if (active != null) {
+                runCatching { if (active.recordingState == AudioRecord.RECORDSTATE_RECORDING) active.stop() }
+                runCatching { active.release() }
+            }
+            abandonAudioFocus()
+            sampleRateHz = 0
+            channelCount = 0
+            frameBytes = 0
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        if (!audioFocusHeld) return
+        audioManager?.abandonAudioFocus(audioFocusListener)
+        audioFocusHeld = false
+        audioManager = null
     }
 
     @Synchronized
