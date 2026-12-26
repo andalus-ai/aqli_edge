@@ -61,7 +61,7 @@ String _requireToken(String value, String field) {
   final normalized = value.trim();
   final containsSeparator = normalized.contains('/') ||
       normalized.contains(String.fromCharCode(92)) ||
-      RegExp(r'\\s').hasMatch(normalized);
+      RegExp(r'\s').hasMatch(normalized);
   if (normalized.isEmpty || normalized.length > 160 || containsSeparator) {
     throw ArgumentError.value(
       value,
