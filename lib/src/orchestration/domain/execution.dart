@@ -137,8 +137,14 @@ final class AqliEdgeTaskEvent {
     if (progress != null && (progress!.isNaN || progress! < 0 || progress! > 1)) {
       throw ArgumentError.value(progress, 'progress', 'Must be between 0 and 1');
     }
-    if (type == AqliEdgeTaskEventType.stageProgress && stageId == null) {
-      throw ArgumentError('Stage progress events require a stageId');
+    const stageEvents = {
+      AqliEdgeTaskEventType.stageStarted,
+      AqliEdgeTaskEventType.stageProgress,
+      AqliEdgeTaskEventType.stageCompleted,
+      AqliEdgeTaskEventType.compensationStarted,
+    };
+    if (stageEvents.contains(type) && stageId == null) {
+      throw ArgumentError('Stage lifecycle events require a stageId');
     }
   }
 }
