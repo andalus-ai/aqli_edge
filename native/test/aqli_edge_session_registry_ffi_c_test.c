@@ -8,7 +8,7 @@
 
 #define CHECK(expr) do { \
   if (!(expr)) { \
-    fprintf(stderr, "CHECK failed at %s:%d: %s\\n", __FILE__, __LINE__, #expr); \
+    fprintf(stderr, "CHECK failed at %s:%d: %s\n", __FILE__, __LINE__, #expr); \
     return 1; \
   } \
 } while (0)
