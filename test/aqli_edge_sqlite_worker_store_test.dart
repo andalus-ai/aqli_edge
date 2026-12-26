@@ -115,6 +115,25 @@ void main() {
       expect((await db.query('tasks')).single['status'], 'running');
     });
 
+
+    test('concurrent workers cannot claim the same live task', () async {
+      final claims = await Future.wait([
+        store.claimNext(
+          ownerId: 'worker-a',
+          now: DateTime.utc(2026, 12, 26, 1, 2),
+          leaseExpiresAt: DateTime.utc(2026, 12, 26, 1, 3),
+        ),
+        store.claimNext(
+          ownerId: 'worker-b',
+          now: DateTime.utc(2026, 12, 26, 1, 2),
+          leaseExpiresAt: DateTime.utc(2026, 12, 26, 1, 3),
+        ),
+      ]);
+
+      expect(claims.whereType<AqliEdgeWorkerLease>(), hasLength(1));
+      expect(await db.query('worker_leases'), hasLength(1));
+    });
+
     test('reclaims expired lease with a higher fence and rejects stale worker', () async {
       final first = (await store.claimNext(
         ownerId: 'worker-a',
