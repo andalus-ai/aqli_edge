@@ -108,7 +108,7 @@ final class AqliEdgeTaskRequest {
     Map<String, Object> metadata = const {},
   }) : constraints = constraints ?? AqliEdgeTaskConstraints(),
        metadata = Map.unmodifiable(metadata) {
-    constraints.validate();
+    this.constraints.validate();
     transaction.validate();
     metadata.forEach((key, value) {
       if (key.trim().isEmpty) throw ArgumentError.value(key, 'metadata');
@@ -143,6 +143,8 @@ final class AqliEdgeTaskRequest {
       if (constraints.maxMemoryBytes != null) 'maxMemoryBytes': constraints.maxMemoryBytes,
       if (constraints.maxInputBytes != null) 'maxInputBytes': constraints.maxInputBytes,
       'priority': constraints.priority.name,
+      'allowedBackends': constraints.allowedBackends.toList()..sort(),
+      'allowedModelIds': constraints.allowedModelIds.map((id) => id.value).toList()..sort(),
       if (constraints.deadline != null) 'deadline': constraints.deadline!.toIso8601String(),
     },
     'transaction': {
