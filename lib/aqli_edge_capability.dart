@@ -134,40 +134,26 @@ class AqliEdgeCapabilityManifest {
       throw const FormatException('Invalid target.minimumOsVersion');
     }
 
-    final formats = _mapList(map['formats'], 'formats');
-    final backends = _mapList(map['backends'], 'backends')
-        .map(AqliEdgeBackendCapability.fromMap)
-        .toList(growable: false);
-    final operations = _mapList(map['operations'], 'operations')
-        .map(AqliEdgeOperationCapability.fromMap)
-        .toList(growable: false);
-    final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
-    if (version == 2 && !map.containsKey('models')) {
-      throw const FormatException('Schema v2 requires a models array');
-    }
-    final models = _mapList(map['models'] ?? const [], 'models');
-
-    _requireUniqueIds(formats, 'formats');
-    _requireUniqueIds(models, 'models');
-    _requireUniqueIds(backends, 'backends');
-    _requireUniqueIds(operations, 'operations');
-    for (final format in formats) {
+    final formatMaps = _mapList(map['formats'], 'formats');
+    for (final format in formatMaps) {
       _allowKeys(format, const {'id', 'policy', 'extensions'}, 'format');
-      _requireOneOf(format, 'id', const {'litert', 'onnx'});
-      _requireOneOf(format, 'policy', const {'execution-priority'});
+      _requireOneOf(format, 'id', const {'litert', 'onnx', 'safetensors', 'gguf'});
+      _requireOneOf(format, 'policy', const {'execution-priority', 'import-only', 'deferred'});
       _stringList(format['extensions'], 'format.extensions');
     }
-    for (final backend in backends) {
-      _requireOneOf(backend, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
-      _allowKeys(backend, const {
+
+    final backendMaps = _mapList(map['backends'], 'backends');
+    const backendIds = {'litert', 'litert-lm', 'onnx-runtime'};
+    const acceleratorIds = {
+      'cpu', 'gpu', 'npu', 'nnapi', 'coreml', 'metal', 'xnnpack',
+    };
+    for (final backendMap in backendMaps) {
+      _allowKeys(backendMap, const {
         'id', 'linked', 'packaged', 'verified', 'version', 'accelerators',
       }, 'backend');
-      _requireOneOf(backendMap, 'id', const {'litert', 'litert-lm', 'onnx-runtime'});
-      const accelerators = {
-        'cpu', 'gpu', 'npu', 'nnapi', 'coreml', 'metal', 'xnnpack',
-      };
+      _requireOneOf(backendMap, 'id', backendIds);
       for (final accelerator in _stringList(backendMap['accelerators'], 'accelerators')) {
-        if (!accelerators.contains(accelerator)) {
+        if (!acceleratorIds.contains(accelerator)) {
           throw FormatException('Unsupported accelerator: $accelerator');
         }
       }
@@ -175,6 +161,7 @@ class AqliEdgeCapabilityManifest {
     final backends = backendMaps
         .map(AqliEdgeBackendCapability.fromMap)
         .toList(growable: false);
+
     final operationMaps = _mapList(map['operations'], 'operations');
     const operationIds = {
       'text-generation', 'function-calling', 'speech-to-text', 'text-to-speech',
@@ -192,6 +179,7 @@ class AqliEdgeCapabilityManifest {
     final operations = operationMaps
         .map(AqliEdgeOperationCapability.fromMap)
         .toList(growable: false);
+
     final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
     if (version == 2 && !map.containsKey('models')) {
       throw const FormatException('Schema v2 requires a models registry');
@@ -224,6 +212,9 @@ class AqliEdgeCapabilityManifest {
           !const {'litert', 'litert-lm'}.contains(model['runtime'])) {
         throw const FormatException('LiteRT models must use a LiteRT runtime');
       }
+      if (modelOperations.toSet().length != modelOperations.length) {
+        throw FormatException('Duplicate operation in model "${model['id']}"');
+      }
       for (final operationId in modelOperations) {
         if (!operationIds.contains(operationId)) {
           throw FormatException('Unsupported model operation: $operationId');
@@ -236,16 +227,11 @@ class AqliEdgeCapabilityManifest {
       }
     }
 
-    _requireUniqueIds(formats, 'formats');
+    _requireUniqueIds(formatMaps, 'formats');
     _requireUniqueIds(backends, 'backends');
     _requireUniqueIds(operations, 'operations');
     _requireUniqueIds(models, 'models');
-    for (final format in formats) {
-      _allowKeys(format, const {'id', 'policy', 'extensions'}, 'format');
-      _requireOneOf(format, 'id', const {'litert', 'onnx', 'safetensors', 'gguf'});
-      _requireOneOf(format, 'policy', const {'execution-priority', 'import-only', 'deferred'});
-      _stringList(format['extensions'], 'format.extensions');
-    }
+    final formats = formatMaps;
     for (final operation in operations) {
       if (!operationIds.contains(operation.id)) {
         throw FormatException('Unsupported operation id: ${operation.id}');
