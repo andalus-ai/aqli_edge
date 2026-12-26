@@ -388,7 +388,7 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
         throw StateError('Fenced lease disappeared during terminal transaction');
       }
 
-      final eventId = '\${lease.taskId.value}:terminal:\${lease.fencingToken}';
+      final eventId = '${lease.taskId.value}:terminal:${lease.fencingToken}';
       final event = {
         'taskId': lease.taskId.value,
         'type': terminalStatus.name,
