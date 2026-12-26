@@ -399,7 +399,8 @@ class AqliEdgeCapabilityManifest {
       }
     }
     final operationCapability = operation(operationId);
-    final modelRegistered = schemaVersion == 2 && !isLegacyFallback && model != null;
+    final registryAvailable = schemaVersion == 2 && !isLegacyFallback;
+    final modelRegistered = registryAvailable && model != null;
     final modelOperations = model == null
         ? const <String>[]
         : _stringList(model['operations'], 'model.operations');
@@ -431,8 +432,10 @@ class AqliEdgeCapabilityManifest {
         operationCapability?.backend == modelRuntime;
 
     String? reason;
-    if (!modelRegistered) {
+    if (!registryAvailable) {
       reason = 'Model registry is unavailable; schema v2 is required';
+    } else if (!modelRegistered) {
+      reason = 'Model "$modelId" is not registered';
     } else if (!modelSupportsOperation) {
       reason = 'Model "$modelId" does not declare operation "$operationId"';
     } else if (!targetCompatible) {
