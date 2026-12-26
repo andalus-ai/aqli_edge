@@ -107,7 +107,7 @@ class AqliEdgeCapabilityManifest {
   factory AqliEdgeCapabilityManifest.fromJsonMap(Map<dynamic, dynamic> map) {
     _allowKeys(map, const {'schemaVersion', 'runtime', 'target', 'formats', 'backends', 'operations', 'artifacts', 'models'}, 'manifest');
     final version = map['schemaVersion'];
-    if (version != 1 && version != 2) {
+    if (version is! int || (version != 1 && version != 2)) {
       throw FormatException(
         'Unsupported Aqli Edge capability schema version: $version',
       );
@@ -173,6 +173,9 @@ class AqliEdgeCapabilityManifest {
     final artifacts = _mapList(map['artifacts'] ?? const [], 'artifacts');
     if (version == 2 && !map.containsKey('models')) {
       throw const FormatException('Schema v2 requires a models registry');
+    }
+    if (version == 1 && map.containsKey('models')) {
+      throw const FormatException('Schema v1 does not support a models registry');
     }
     final models = version == 2
         ? _mapList(map['models'], 'models')
