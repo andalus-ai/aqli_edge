@@ -7,6 +7,7 @@ enum AqliEdgeTaskStatus {
   queued,
   running,
   compensating,
+  compensated,
   completed,
   failed,
   cancelled,
