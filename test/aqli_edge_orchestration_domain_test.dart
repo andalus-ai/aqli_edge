@@ -102,7 +102,7 @@ void main() {
             outputContract: AqliEdgeContractId('text.transcript.v1'),
           ),
         ],
-        edges: const [
+        edges: [
           AqliEdgePipelineEdge(
             fromStage: AqliEdgeStageId('capture'),
             toStage: AqliEdgeStageId('transcribe'),
