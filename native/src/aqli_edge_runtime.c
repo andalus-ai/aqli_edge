@@ -13,6 +13,7 @@
 #include <windows.h>
 #else
 #include <stdatomic.h>
+#include <pthread.h>
 #include <dirent.h>
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -372,22 +373,56 @@ static unsigned long long tokenizer_index_cache_hits;
 static unsigned long long tokenizer_index_cache_misses;
 static unsigned long long tokenizer_index_cache_builds;
 static unsigned long long tokenizer_index_cache_evictions;
-#if !defined(_WIN32)
-static atomic_flag text_file_cache_lock_flag = ATOMIC_FLAG_INIT;
+/* Process-wide cache metadata lock. Static initialization avoids a
+ * first-use race and the OS mutex avoids an unbounded busy-spin while another
+ * thread performs cache bookkeeping. This lock does not protect the session
+ * table or model-inspection cache. */
+#if defined(_WIN32)
+static SRWLOCK text_file_cache_lock = SRWLOCK_INIT;
+#else
+static pthread_mutex_t text_file_cache_lock = PTHREAD_MUTEX_INITIALIZER;
 #endif
 
 static void lock_text_file_cache(void) {
-#if !defined(_WIN32)
-  while (atomic_flag_test_and_set(&text_file_cache_lock_flag)) {
-  }
+#if defined(_WIN32)
+  AcquireSRWLockExclusive(&text_file_cache_lock);
+#else
+  (void)pthread_mutex_lock(&text_file_cache_lock);
 #endif
 }
 
 static void unlock_text_file_cache(void) {
-#if !defined(_WIN32)
-  atomic_flag_clear(&text_file_cache_lock_flag);
+#if defined(_WIN32)
+  ReleaseSRWLockExclusive(&text_file_cache_lock);
+#else
+  (void)pthread_mutex_unlock(&text_file_cache_lock);
 #endif
 }
+
+/* Inspection snapshots are copied under this lock. Filesystem metadata checks
+ * and model inspection itself happen outside the critical section. */
+#if defined(_WIN32)
+static SRWLOCK model_inspection_cache_lock = SRWLOCK_INIT;
+#else
+static pthread_mutex_t model_inspection_cache_lock = PTHREAD_MUTEX_INITIALIZER;
+#endif
+
+static void lock_model_inspection_cache(void) {
+#if defined(_WIN32)
+  AcquireSRWLockExclusive(&model_inspection_cache_lock);
+#else
+  (void)pthread_mutex_lock(&model_inspection_cache_lock);
+#endif
+}
+
+static void unlock_model_inspection_cache(void) {
+#if defined(_WIN32)
+  ReleaseSRWLockExclusive(&model_inspection_cache_lock);
+#else
+  (void)pthread_mutex_unlock(&model_inspection_cache_lock);
+#endif
+}
+
 
 static unsigned long long unsigned_counter_delta(unsigned long long before,
                                                  unsigned long long after);
@@ -1127,60 +1162,75 @@ static int cached_model_inspection(const char *format, const char *model_path,
                                    unsigned long long bytes,
                                    long long modified_at,
                                    AqliEdgeModelInspection *inspection) {
+  AqliEdgeModelInspectionCache snapshot;
   AqliEdgeFileSnapshot tokenizer_file;
   AqliEdgeFileSnapshot generation_config_file;
   AqliEdgeFileSnapshot tokenizer_config_file;
   AqliEdgeFileSnapshot special_tokens_map_file;
 
-  if (!model_inspection_cache.valid || inspection == NULL || format == NULL ||
-      model_path == NULL) {
+  if (inspection == NULL || format == NULL || model_path == NULL) {
     return 0;
   }
-  if (model_inspection_cache.bytes != bytes ||
-      model_inspection_cache.modified_at != modified_at ||
-      strcmp(model_inspection_cache.format, format) != 0 ||
-      strcmp(model_inspection_cache.model_path, model_path) != 0) {
+
+  /* Copy the complete cache record while locked. Never perform filesystem I/O
+   * or copy a large inspection structure while holding a global cache lock. */
+  lock_model_inspection_cache();
+  snapshot = model_inspection_cache;
+  unlock_model_inspection_cache();
+
+  if (!snapshot.valid || snapshot.bytes != bytes ||
+      snapshot.modified_at != modified_at ||
+      strcmp(snapshot.format, format) != 0 ||
+      strcmp(snapshot.model_path, model_path) != 0) {
     return 0;
   }
+
   capture_model_sidecar_snapshots_with_hint(
-      model_path, model_inspection_cache.tokenizer_file.path,
-      model_inspection_cache.tokenizer_file.path[0] == '\0', &tokenizer_file,
+      model_path, snapshot.tokenizer_file.path,
+      snapshot.tokenizer_file.path[0] == '\0', &tokenizer_file,
       &generation_config_file, &tokenizer_config_file,
       &special_tokens_map_file);
-  if (!file_snapshots_equal(&model_inspection_cache.tokenizer_file,
-                            &tokenizer_file) ||
-      !file_snapshots_equal(&model_inspection_cache.generation_config_file,
+  if (!file_snapshots_equal(&snapshot.tokenizer_file, &tokenizer_file) ||
+      !file_snapshots_equal(&snapshot.generation_config_file,
                             &generation_config_file) ||
-      !file_snapshots_equal(&model_inspection_cache.tokenizer_config_file,
+      !file_snapshots_equal(&snapshot.tokenizer_config_file,
                             &tokenizer_config_file) ||
-      !file_snapshots_equal(&model_inspection_cache.special_tokens_map_file,
+      !file_snapshots_equal(&snapshot.special_tokens_map_file,
                             &special_tokens_map_file)) {
     return 0;
   }
-  *inspection = model_inspection_cache.inspection;
+
+  *inspection = snapshot.inspection;
   return 1;
 }
 
 static void store_model_inspection_cache(
     const char *format, const char *model_path, unsigned long long bytes,
     long long modified_at, AqliEdgeModelInspection *inspection) {
+  AqliEdgeModelInspectionCache candidate;
+
   if (format == NULL || model_path == NULL || inspection == NULL) {
     return;
   }
+
   populate_model_generation_stop_info(model_path, inspection);
-  model_inspection_cache.valid = 1;
-  snprintf(model_inspection_cache.format, sizeof(model_inspection_cache.format),
-           "%s", format);
-  snprintf(model_inspection_cache.model_path,
-           sizeof(model_inspection_cache.model_path), "%s", model_path);
-  model_inspection_cache.bytes = bytes;
-  model_inspection_cache.modified_at = modified_at;
-  capture_model_sidecar_snapshots(model_path,
-                                  &model_inspection_cache.tokenizer_file,
-                                  &model_inspection_cache.generation_config_file,
-                                  &model_inspection_cache.tokenizer_config_file,
-                                  &model_inspection_cache.special_tokens_map_file);
-  model_inspection_cache.inspection = *inspection;
+  memset(&candidate, 0, sizeof(candidate));
+  candidate.valid = 1;
+  snprintf(candidate.format, sizeof(candidate.format), "%s", format);
+  snprintf(candidate.model_path, sizeof(candidate.model_path), "%s",
+           model_path);
+  candidate.bytes = bytes;
+  candidate.modified_at = modified_at;
+  capture_model_sidecar_snapshots(
+      model_path, &candidate.tokenizer_file,
+      &candidate.generation_config_file, &candidate.tokenizer_config_file,
+      &candidate.special_tokens_map_file);
+  candidate.inspection = *inspection;
+
+  /* Publish a complete immutable snapshot in one critical section. */
+  lock_model_inspection_cache();
+  model_inspection_cache = candidate;
+  unlock_model_inspection_cache();
 }
 
 static void set_error(const char *message) {
