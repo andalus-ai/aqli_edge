@@ -95,3 +95,6 @@ The versioned manifest is
 The bundled default is intentionally non-runnable until a target-specific
 build and verification produce evidence. See
 [Offline-first capability contract](docs/OFFLINE_FIRST_CAPABILITY_CONTRACT.md).
+
+
+See [Native model session lifecycle](docs/NATIVE_MODEL_SESSION_LIFECYCLE.md) for handle ownership, bounded capacity, and lifecycle test coverage.
