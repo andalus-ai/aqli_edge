@@ -70,3 +70,18 @@ if(NOT WIN32)
         NAME aqli_edge_runtime_litert_probe_test
         COMMAND aqli_edge_runtime_litert_probe_test $<TARGET_FILE:aqli_edge_litert_incomplete_stub>)
 endif()
+
+# This opt-in test requires a locally provisioned model. It is deliberately
+# separate from host bridge smoke tests so mock:// / memory:// bridge success
+# can never be mistaken for real LiteRT inference.
+if(AQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION)
+    add_executable(aqli_edge_runtime_litert_inference_test
+        test/aqli_edge_runtime_litert_inference_test.c)
+    target_include_directories(aqli_edge_runtime_litert_inference_test PRIVATE include)
+    target_link_libraries(aqli_edge_runtime_litert_inference_test PRIVATE aqli_edge_runtime)
+    add_test(
+        NAME aqli_edge_runtime_litert_inference_test
+        COMMAND aqli_edge_runtime_litert_inference_test)
+    set_tests_properties(aqli_edge_runtime_litert_inference_test PROPERTIES
+        SKIP_RETURN_CODE 77)
+endif()
