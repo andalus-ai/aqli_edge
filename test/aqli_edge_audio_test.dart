@@ -35,7 +35,7 @@ void main() {
         throwsArgumentError,
       );
       expect(
-        () => const AqliEdgeAudioFormat(sampleRateHz: 16000, channelCount: 3).validate(),
+        () => AqliEdgeAudioFormat(sampleRateHz: 16000, channelCount: 3).validate(),
         throwsAssertionError,
       );
     });
