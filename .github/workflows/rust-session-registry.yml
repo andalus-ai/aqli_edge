@@ -1,0 +1,29 @@
+name: Rust session registry
+
+on:
+  pull_request:
+    paths:
+      - "rust/session_registry/**"
+      - "docs/RUST_MIGRATION_SESSION_REGISTRY.md"
+      - ".github/workflows/rust-session-registry.yml"
+  push:
+    branches: [main]
+    paths:
+      - "rust/session_registry/**"
+      - ".github/workflows/rust-session-registry.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  session-registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Test registry
+        run: cargo test --manifest-path rust/session_registry/Cargo.toml
+      - name: Lint registry
+        run: cargo clippy --manifest-path rust/session_registry/Cargo.toml --all-targets --locked -- -D warnings
