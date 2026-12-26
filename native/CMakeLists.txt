@@ -85,3 +85,11 @@ if(AQLI_EDGE_ENABLE_LITERT_TEXT_GENERATION)
     set_tests_properties(aqli_edge_runtime_litert_inference_test PROPERTIES
         SKIP_RETURN_CODE 77)
 endif()
+
+add_executable(aqli_edge_runtime_session_lifecycle_test
+    test/aqli_edge_runtime_session_lifecycle_test.c)
+target_include_directories(aqli_edge_runtime_session_lifecycle_test PRIVATE include)
+target_link_libraries(aqli_edge_runtime_session_lifecycle_test PRIVATE aqli_edge_runtime)
+add_test(
+    NAME aqli_edge_runtime_session_lifecycle_test
+    COMMAND aqli_edge_runtime_session_lifecycle_test)
