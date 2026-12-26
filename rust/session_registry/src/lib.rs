@@ -20,6 +20,7 @@ enum SlotState {
     Reserved,
     Active,
     Closing,
+    Retired,
 }
 
 struct Session {
@@ -79,10 +80,12 @@ impl SessionRegistry {
         let (index, slot) = slots
             .iter_mut()
             .enumerate()
-            .find(|(_, slot)| slot.state == SlotState::Free)
+            .find(|(_, slot)| slot.state == SlotState::Free && slot.generation < u32::MAX)
             .ok_or(RegistryError::CapacityExhausted)?;
 
-        slot.generation = slot.generation.wrapping_add(1).max(1);
+        // Never wrap generations: a wrapped handle could make an ancient
+        // stale handle valid again (the ABA problem). Exhausted slots retire.
+        slot.generation += 1;
         slot.state = SlotState::Reserved;
         let session = Arc::new(Session::new());
         slot.session = Some(Arc::clone(&session));
@@ -108,7 +111,7 @@ impl SessionRegistry {
         match slot.state {
             SlotState::Active => {}
             SlotState::Closing => return Err(RegistryError::Closing),
-            SlotState::Free | SlotState::Reserved => {
+            SlotState::Free | SlotState::Reserved | SlotState::Retired => {
                 return Err(RegistryError::InvalidHandle);
             }
         }
@@ -163,7 +166,7 @@ impl SessionRegistry {
             return Err(RegistryError::InvalidHandle);
         }
         slot.session = None;
-        slot.state = SlotState::Free;
+        slot.state = if slot.generation == u32::MAX { SlotState::Retired } else { SlotState::Free };
         Ok(())
     }
 
@@ -220,7 +223,7 @@ impl Drop for Reservation {
         if let Some(slot) = slots.get_mut(self.index) {
             if slot.generation == self.generation && slot.state == SlotState::Reserved {
                 slot.session = None;
-                slot.state = SlotState::Free;
+                slot.state = if slot.generation == u32::MAX { SlotState::Retired } else { SlotState::Free };
             }
         }
     }
@@ -301,6 +304,19 @@ mod tests {
         assert_ne!(old, new);
         assert_eq!(registry.acquire(old).err(), Some(RegistryError::InvalidHandle));
         assert!(registry.acquire(new).is_ok());
+    }
+
+    #[test]
+    fn generation_never_wraps_and_retires_exhausted_slot() {
+        let registry = SessionRegistry::new(1);
+        {
+            let mut slots = lock(&registry.inner.slots);
+            slots[0].generation = u32::MAX - 1;
+        }
+        let last = registry.reserve().unwrap().publish().unwrap();
+        registry.close_and_drain(last).unwrap();
+        assert_eq!(registry.state_for_test(last), Some(SlotState::Retired));
+        assert_eq!(registry.reserve().err(), Some(RegistryError::CapacityExhausted));
     }
 
     #[test]
