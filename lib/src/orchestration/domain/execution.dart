@@ -73,7 +73,7 @@ final class AqliEdgeExecutionPlan {
   AqliEdgeExecutionPlan({
     required this.taskId,
     required this.createdAt,
-    required this.stages,
+    required List<AqliEdgePlanStage> stages,
     required this.resources,
     required this.capabilitySnapshotId,
     this.explanations = const [],
