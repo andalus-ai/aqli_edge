@@ -5,6 +5,7 @@ AqliEdgePipelineRequest pipeline({
   List<AqliEdgePipelineStage>? stages,
   List<AqliEdgePipelineEdge>? edges,
   AqliEdgeConsistencyMode consistency = AqliEdgeConsistencyMode.none,
+  bool sideEffects = false,
   AqliEdgeContractId? inputContract,
 }) {
   final input = inputContract ?? AqliEdgeContractId('audio.pcm.v1');
@@ -25,6 +26,7 @@ AqliEdgePipelineRequest pipeline({
         operationId: AqliEdgeOperationId('audio-preprocess'),
         inputContract: input,
         outputContract: AqliEdgeContractId('audio.normalized.v1'),
+        hasExternalSideEffects: sideEffects,
       ),
       AqliEdgePipelineStage(
         id: AqliEdgeStageId('transcribe'),
@@ -155,7 +157,7 @@ void main() {
 
     test('requires compensation declarations for compensatable pipelines', () {
       final result = validator.validate(
-          pipeline(consistency: AqliEdgeConsistencyMode.compensatable));
+          pipeline(consistency: AqliEdgeConsistencyMode.compensatable, sideEffects: true));
       expect(result.issues.map((e) => e.code),
           contains('missing_compensation'));
     });
