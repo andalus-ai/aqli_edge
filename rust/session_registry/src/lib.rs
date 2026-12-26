@@ -296,6 +296,30 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_reservations_never_exceed_capacity() {
+        let registry = SessionRegistry::new(8);
+        let barrier = Arc::new(Barrier::new(17));
+        let mut workers = Vec::new();
+        for _ in 0..16 {
+            let registry = registry.clone();
+            let barrier = Arc::clone(&barrier);
+            workers.push(thread::spawn(move || {
+                barrier.wait();
+                registry.reserve()
+            }));
+        }
+        barrier.wait();
+        let reservations: Vec<_> = workers
+            .into_iter()
+            .map(|worker| worker.join().unwrap())
+            .collect();
+        assert_eq!(reservations.iter().filter(|result| result.is_ok()).count(), 8);
+        assert_eq!(reservations.iter().filter(|result| result.is_err()).count(), 8);
+        drop(reservations);
+        assert!(registry.reserve().is_ok());
+    }
+
+    #[test]
     fn generation_prevents_stale_handle_reuse() {
         let registry = SessionRegistry::new(1);
         let old = registry.reserve().unwrap().publish().unwrap();
