@@ -156,7 +156,8 @@ final class AqliEdgePipelineValidator {
 
     if (request.transaction.consistency == AqliEdgeConsistencyMode.compensatable) {
       for (final stage in request.stages) {
-        if (stage.required && stage.compensationOperationId == null) {
+        if (stage.required && stage.hasExternalSideEffects &&
+            stage.compensationOperationId == null) {
           issues.add(AqliEdgePipelineValidationIssue(
             code: 'missing_compensation',
             message: 'Required stage needs a compensation operation for compensatable execution',
