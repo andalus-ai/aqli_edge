@@ -9,6 +9,11 @@ on:
       - "native/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
+      - "assets/aqli_edge_capability.schema.json"
+      - "assets/aqli_edge_profile.json"
+      - "assets/aqli_edge_build.json"
+      - "tool/**"
+      - "docs/**"
       - "pubspec.yaml"
       - ".github/workflows/dart-capability.yml"
   push:
@@ -19,6 +24,11 @@ on:
       - "native/**"
       - "test/**"
       - "assets/aqli_edge_capability.json"
+      - "assets/aqli_edge_capability.schema.json"
+      - "assets/aqli_edge_profile.json"
+      - "assets/aqli_edge_build.json"
+      - "tool/**"
+      - "docs/**"
       - "pubspec.yaml"
 
 jobs:
@@ -33,11 +43,24 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Verify iOS framework embedding contract
+        run: bash tool/test_ios_framework_embedding.sh
+      - name: Verify native backend packaging evidence contract
+        run: bash native/test/check_backend_packaging_contract.sh
+      - name: Build and test native C runtime using repository-owned tooling
+        run: bash tool/build_mobile_runtime.sh host
+      - name: Validate repository-owned build scripts
+      - name: Verify LiteRT loader diagnostic contract
+        run: bash native/test/check_litert_loader_diagnostics.sh
+      - name: Verify SwiftPM public header parity
+        run: |
+          cmp native/include/aqli_edge_runtime.h ios/aqli_edge/Sources/aqli_edge_runtime/include/aqli_edge_runtime.h
+          cmp native/generated/include/aqli_edge_runtime_config.h ios/aqli_edge/Sources/aqli_edge_runtime/include/aqli_edge_runtime_config.h
       - name: Build and test native C runtime
         run: |
-          cmake -S native -B build/native -DAQLI_EDGE_GENERATED_INCLUDE_DIR=native/generated/include
-          cmake --build build/native --parallel
-          ctest --test-dir build/native --output-on-failure
+          bash -n tool/build_mobile_runtime.sh
+          bash -n tool/test_android_runtime_dependency_lock.sh
+          bash tool/test_android_runtime_dependency_lock.sh
 
   ios-build:
     runs-on: macos-latest
@@ -52,6 +75,8 @@ jobs:
       - name: Resolve iOS example dependencies
         working-directory: example
         run: flutter pub get
+      - name: Verify SwiftPM plugin source parity
+        run: cmp ios/Classes/AqliEdgePlugin.swift ios/aqli_edge/Sources/aqli_edge/AqliEdgePlugin.swift
       - name: Build iOS simulator example
         working-directory: example
         run: flutter build ios --simulator --no-codesign

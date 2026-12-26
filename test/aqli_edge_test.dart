@@ -124,6 +124,11 @@ class MockAqliEdgePlatform
   Future<String> runOperation(AqliEdgeOperationRequest request) {
     return runText(request);
   }
+
+  @override
+  Stream<String> runOperationStream(AqliEdgeOperationRequest request) async* {
+    yield await runText(request);
+  }
 }
 
 void main() {
@@ -262,8 +267,7 @@ void main() {
         prompt: 'Describe it',
         inputPath: '/tmp/frame.png',
       ),
-      'image: /tmp/frame.png
-prompt: Describe it',
+      'image: /tmp/frame.png\nprompt: Describe it',
     );
     expect(
       nativeOperationPrompt(
@@ -290,8 +294,7 @@ prompt: Describe it',
     expect(request.toMap()['inputPath'], '/tmp/frame.png');
     expect(
       request.toMap()['prompt'],
-      'image: /tmp/frame.png
-prompt: Classify this',
+      'image: /tmp/frame.png\nprompt: Classify this',
     );
   });
 
@@ -2426,10 +2429,8 @@ prompt: Classify this',
       r'requestedGeneratedTokens=6, generationStopTokens=106,1, '
       r'generationStopSource=generation-config+tokenizer-vocab, '
       r'generatedTokens=236881,38475,106,107, '
-      r'generatedTokenTexts=236881=?,38475=▁Hungary,106=<turn|>,107=
-, '
-      r'generatedTextPreview=? Hungary
-, generatedTextStatus=text, '
+      r'generatedTokenTexts=236881=?,38475=▁Hungary,106=<turn|>,107="'
+      r'generatedTextPreview=? Hungary, generatedTextStatus=text, '
       r'generatedStopped=true, '
       r'generatedStopToken=106, generatedStopTokenText=<turn|>, '
       r'nextGreedyToken=1018, '
@@ -2583,14 +2584,12 @@ prompt: Classify this',
       '?',
       '▁Hungary',
       '<turn|>',
-      '
-',
+      '"',
     ]);
     expect(result.generatedStopped, isTrue);
     expect(result.generatedStopTokenId, 106);
     expect(result.generatedStopTokenText, '<turn|>');
-    expect(result.generatedTextPreview, '? Hungary
-');
+    expect(result.generatedTextPreview, '? Hungary');
     expect(result.generatedTextStatus, 'text');
     expect(result.hasGeneratedTextPreview, isTrue);
     expect(result.displayText, '? Hungary');

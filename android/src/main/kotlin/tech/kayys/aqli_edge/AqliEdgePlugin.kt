@@ -7,6 +7,7 @@ import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 /** Flutter bridge for the Aqli Edge runtime. */
 open class AqliEdgePlugin :
@@ -32,8 +33,10 @@ open class AqliEdgePlugin :
     private lateinit var channel: MethodChannel
     private var nativeLoaded = false
     private var nativeLoadError: String? = "native runtime not loaded yet"
+    private var appNativeLibraryDirectory: File? = null
 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        appNativeLibraryDirectory = File(flutterPluginBinding.applicationContext.applicationInfo.nativeLibraryDir)
         nativeLoaded = loadNativeRuntime()
         channel = MethodChannel(flutterPluginBinding.binaryMessenger, "aqli_edge")
         channel.setMethodCallHandler(this)
@@ -183,12 +186,23 @@ open class AqliEdgePlugin :
      */
     private fun nativeCapabilityManifest(): Map<String, Any?> {
         val delegates = nativeDelegateStatuses()
+        fun isBackendPackaged(id: String): Boolean {
+            val libraryName = when (id) {
+                "litert" -> "libLiteRt.so"
+                "onnx-runtime" -> "libonnxruntime.so"
+                else -> return false
+            }
+            val directory = appNativeLibraryDirectory ?: return false
+            return File(directory, libraryName).isFile
+        }
+
         fun backend(id: String, status: DelegateRuntimeStatus?): Map<String, Any?> {
             val linked = nativeLoaded && (status?.linked ?: false)
+            val packaged = isBackendPackaged(id)
             return mapOf(
                 "id" to id,
                 "linked" to linked,
-                "packaged" to linked,
+                "packaged" to packaged,
                 "verified" to false,
                 "version" to null,
                 "accelerators" to emptyList<String>()
@@ -197,20 +211,24 @@ open class AqliEdgePlugin :
 
         val litert = delegates["litert"]
         val onnx = delegates["onnx"]
+        val litertPackaged = isBackendPackaged("litert")
+        val onnxPackaged = isBackendPackaged("onnx-runtime")
         val selected = when {
-            nativeLoaded && litert?.runnable == true -> "litert" to litert
-            nativeLoaded && onnx?.runnable == true -> "onnx-runtime" to onnx
+            nativeLoaded && litert?.linked == true && litertPackaged && litert.runnable -> "litert" to litert
+            nativeLoaded && onnx?.linked == true && onnxPackaged && onnx.runnable -> "onnx-runtime" to onnx
             litert != null -> "litert" to litert
             onnx != null -> "onnx-runtime" to onnx
             else -> "litert" to null
         }
         val status = selected.second
         val linked = nativeLoaded && (status?.linked ?: false)
-        val runnable = linked && (status?.runnable ?: false)
+        val packaged = isBackendPackaged(selected.first)
+        val available = linked && packaged
+        val runnable = available && (status?.runnable ?: false)
         val operation = mapOf(
             "id" to "text-generation",
             "declared" to nativeLoaded,
-            "available" to linked,
+            "available" to available,
             "compatible" to runnable,
             "runnable" to runnable,
             "verified" to false,
@@ -223,7 +241,7 @@ open class AqliEdgePlugin :
             } else if (!nativeLoaded) {
                 nativeLoadError ?: "Native runtime is not loaded"
             } else {
-                "No runnable LiteRT or ONNX text-generation delegate is reported"
+                if (!linked) "No linked LiteRT or ONNX text-generation delegate is reported" else if (!packaged) "Backend delegate is linked but its runtime library is not present in the installed app native-library directory" else "Backend is packaged but its delegate is not runnable"
             }
         )
         val version = if (nativeLoaded) {

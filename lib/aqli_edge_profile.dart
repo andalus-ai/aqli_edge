@@ -144,7 +144,7 @@ enum AqliEdgeNativeOperationMode {
 class AqliEdgeProfile {
   const AqliEdgeProfile({
     this.runtimeTarget = 'mobile',
-    this.pluginPath = 'mobile/aqli_edge',
+    this.pluginPath = '.',
     this.formats = const {AqliEdgeModelFormat.litert, AqliEdgeModelFormat.onnx},
     this.features = const {
       AqliEdgeFeature.text,
@@ -157,7 +157,7 @@ class AqliEdgeProfile {
   factory AqliEdgeProfile.fromMap(Map<dynamic, dynamic> map) {
     return AqliEdgeProfile(
       runtimeTarget: map['runtimeTarget']?.toString() ?? 'mobile',
-      pluginPath: map['pluginPath']?.toString() ?? 'mobile/aqli_edge',
+      pluginPath: map['pluginPath']?.toString() ?? '.',
       formats: _parseFormats(map['formats'] ?? map['modelFormats']),
       features: _parseFeatures(map['features'] ?? map['mobileFeatures']),
       modelSidecarFiles: _parseModelSidecarFiles(map['modelSidecarFiles']),
@@ -187,14 +187,17 @@ class AqliEdgeProfile {
   }
 
   static Set<AqliEdgeModelFormat> _parseFormats(Object? value) {
-    final formats = _parseValues(value)
-        .map(AqliEdgeModelFormat.fromValue)
-        .whereType<AqliEdgeModelFormat>()
-        .toSet();
-    if (formats.isEmpty) {
+    final values = _parseValues(value).toList(growable: false);
+    if (values.isEmpty) {
       return mobileDefault.formats;
     }
-    return Set.unmodifiable(formats);
+    final formats = values
+        .map(AqliEdgeModelFormat.fromValue)
+        .toList(growable: false);
+    if (formats.any((format) => format == null)) {
+      throw FormatException('Profile contains an unsupported model format');
+    }
+    return Set.unmodifiable(formats.cast<AqliEdgeModelFormat>());
   }
 
   static Set<AqliEdgeFeature> _parseFeatures(Object? value) {
@@ -354,9 +357,8 @@ class AqliEdgeNativeRuntimeInfo {
     required this.headerPath,
     required this.formats,
     required this.features,
-    this.runtimeOrigin = 'aqli-builder-native-c',
+    this.runtimeOrigin = 'aqli_edge-native-build',
     this.runtimeIntegration = 'flutter-method-channel-ffi-native-c',
-    this.aqliRelationship = 'generated-by-aqli-builder',
     this.usesAqliCli = false,
     this.usesAqliJvmRuntime = false,
     this.nativeLibraryName = '',
@@ -402,12 +404,10 @@ class AqliEdgeNativeRuntimeInfo {
       formats: formats,
       features: features,
       runtimeOrigin:
-          map['runtimeOrigin']?.toString() ?? 'aqli-builder-native-c',
+          map['runtimeOrigin']?.toString() ?? 'aqli_edge-native-build',
       runtimeIntegration:
           map['runtimeIntegration']?.toString() ??
           'flutter-method-channel-ffi-native-c',
-      aqliRelationship:
-          map['aqliRelationship']?.toString() ?? 'generated-by-aqli-builder',
       usesAqliCli: _parseBool(map['usesAqliCli']),
       usesAqliJvmRuntime: _parseBool(map['usesAqliJvmRuntime']),
       nativeLibraryName: map['nativeLibraryName']?.toString() ?? '',
@@ -465,7 +465,6 @@ class AqliEdgeNativeRuntimeInfo {
   final Set<AqliEdgeFeature> features;
   final String runtimeOrigin;
   final String runtimeIntegration;
-  final String aqliRelationship;
   final bool usesAqliCli;
   final bool usesAqliJvmRuntime;
   final String nativeLibraryName;
@@ -652,7 +651,6 @@ class AqliEdgeNativeRuntimeInfo {
       'mobileFeatures': features.map((feature) => feature.value).toList(),
       'runtimeOrigin': runtimeOrigin,
       'runtimeIntegration': runtimeIntegration,
-      'aqliRelationship': aqliRelationship,
       'runtimeExecutionMode': runtimeExecutionMode.value,
       'usesAqliCli': usesAqliCli,
       'usesAqliJvmRuntime': usesAqliJvmRuntime,

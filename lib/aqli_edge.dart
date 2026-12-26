@@ -818,14 +818,14 @@ class AqliEdge {
     AqliEdgeModelProbe? probe,
     bool inspectModel = true,
   }) async* {
-    await _ensureOperationRunnable(request);
-    if (readiness != null) {
-      await readiness.ensureReady(
-        request,
-        probe: probe,
-        inspectModel: inspectModel,
-      );
-    }
+    final checkedReadiness = await _requireNativeRunReadiness(
+      request,
+      readiness: readiness,
+      probe: probe,
+      inspectModel: inspectModel,
+    );
+    _requireMatchingReadiness(request, checkedReadiness);
+    _requireReadyModel(checkedReadiness);
     yield* streamOperation(request);
   }
 

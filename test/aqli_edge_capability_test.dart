@@ -118,9 +118,139 @@ void main() {
 
   test('rejects unsupported schema versions', () {
     expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 3)),
+      throwsFormatException,
+    );
+  });
+
+  test('schema v1 rejects a v2 model registry field', () {
+    final manifestJson = sample(version: 1);
+    manifestJson['models'] = <Map<String, Object?>>[];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
+  test('schema v2 accepts an explicit model requirement registry', () {
+    final manifestJson = sample(version: 2, runnable: false, available: false,
+        compatible: false, backend: null);
+    manifestJson['models'] = [
+      {
+        'id': 'embeddinggemma-litert',
+        'family': 'embeddinggemma',
+        'format': 'litert',
+        'runtime': 'litert',
+        'operations': ['embeddings'],
+        'inputContract': 'token-ids-and-attention-mask',
+        'outputContract': 'embedding-vector',
+        'preprocessing': 'embeddinggemma-tokenizer',
+        'tokenizer': 'sentencepiece',
+      },
+    ];
+    final manifest = AqliEdgeCapabilityManifest.fromJsonMap(manifestJson);
+    expect(manifest.schemaVersion, 2);
+    expect(manifest.models.single['family'], 'embeddinggemma');
+    expect(manifest.canRun('text-generation'), isFalse);
+  });
+
+  test('schema v2 requires model registry while v1 remains readable', () {
+    final legacy = AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 1));
+    expect(legacy.schemaVersion, 1);
+    expect(
       () => AqliEdgeCapabilityManifest.fromJsonMap(sample(version: 2)),
       throwsFormatException,
     );
+  });
+
+  test('schema v2 rejects mismatched model format and runtime', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'invalid-runtime',
+        'family': 'example',
+        'format': 'onnx',
+        'runtime': 'litert',
+        'operations': ['embeddings'],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
+  test('schema v2 rejects unsupported model execution formats', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'bad-model',
+        'family': 'unknown',
+        'format': 'ggufx',
+        'runtime': 'unknown',
+        'operations': <String>[],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
+
+  test('schema v2 rejects out-of-scope model formats', () {
+    for (final format in ['gguf', 'safetensors']) {
+      final manifestJson = sample(version: 2);
+      manifestJson['models'] = [
+        {
+          'id': 'out-of-scope-model',
+          'family': 'unknown',
+          'format': format,
+          'runtime': 'litert',
+          'operations': <String>[],
+        },
+      ];
+      expect(
+        () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+        throwsFormatException,
+        reason: '$format must not be accepted by the mobile edge contract',
+      );
+    }
+  });
+
+
+
+  test('schema v2 rejects mismatched model format and runtime pairs', () {
+    final manifestJson = sample(version: 2);
+    manifestJson['models'] = [
+      {
+        'id': 'invalid-onnx-runtime',
+        'family': 'test',
+        'format': 'onnx',
+        'runtime': 'litert',
+        'operations': <String>[],
+      },
+    ];
+    expect(
+      () => AqliEdgeCapabilityManifest.fromJsonMap(manifestJson),
+      throwsFormatException,
+    );
+  });
+
+  test('profile parser fails closed for unsupported model formats', () {
+    for (final format in ['gguf', 'safetensors']) {
+      expect(
+        () => AqliEdgeProfile.fromMap({'modelFormats': [format]}),
+        throwsFormatException,
+      );
+    }
+    final profile = AqliEdgeProfile.fromMap({
+      'modelFormats': ['litert', 'onnx'],
+    });
+    expect(profile.formats, {
+      AqliEdgeModelFormat.litert,
+      AqliEdgeModelFormat.onnx,
+    });
   });
 
   test('unknown operation identifiers are unavailable', () {
