@@ -162,7 +162,7 @@ void main() {
       expect(await store.completeAtomically(
         lease: first,
         completion: const AqliEdgeWorkerCompletion(outputRef: 'stale-output'),
-        completedAt: DateTime.utc(2026, 12, 26, 1, 4, 1),
+        completedAt: DateTime.utc(2026, 12, 26, 1, 2, 59),
         now: DateTime.utc(2026, 12, 26, 1, 4, 1),
       ), AqliEdgeLeaseMutation.leaseLost);
     });
