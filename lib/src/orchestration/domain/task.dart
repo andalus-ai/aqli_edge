@@ -43,17 +43,27 @@ final class AqliEdgeTransactionPolicy {
   const AqliEdgeTransactionPolicy({
     this.consistency = AqliEdgeConsistencyMode.none,
     this.idempotencyKey,
+    this.idempotencyScope,
     this.requireDurableAcceptance = false,
   });
 
   final AqliEdgeConsistencyMode consistency;
   final String? idempotencyKey;
+  final String? idempotencyScope;
   final bool requireDurableAcceptance;
 
   void validate() {
     final key = idempotencyKey;
+    final scope = idempotencyScope;
     if (key != null && (key.trim().isEmpty || key.length > 200)) {
       throw ArgumentError.value(key, 'idempotencyKey');
+    }
+    if ((key == null) != (scope == null) ||
+        (scope != null && (scope.trim().isEmpty || scope.length > 160))) {
+      throw ArgumentError('idempotencyKey and idempotencyScope must be provided together');
+    }
+    if (requireDurableAcceptance && key == null) {
+      throw ArgumentError('Durable acceptance requires an idempotency key and scope');
     }
   }
 }
@@ -150,6 +160,7 @@ final class AqliEdgeTaskRequest {
     'transaction': {
       'consistency': transaction.consistency.name,
       if (transaction.idempotencyKey != null) 'idempotencyKey': transaction.idempotencyKey,
+      if (transaction.idempotencyScope != null) 'idempotencyScope': transaction.idempotencyScope,
       'requireDurableAcceptance': transaction.requireDurableAcceptance,
     },
     'metadata': Map<String, Object>.unmodifiable(metadata),
