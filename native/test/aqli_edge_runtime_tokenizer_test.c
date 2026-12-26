@@ -3,6 +3,7 @@
 #include <string.h>
 
 #if !defined(_WIN32)
+#include <pthread.h>
 #include <unistd.h>
 #endif
 
@@ -29,6 +30,76 @@ static int expect_contains(const char *label, const char *actual,
   }
   return 1;
 }
+
+#if !defined(_WIN32)
+typedef struct {
+  int worker_id;
+  int failed;
+} InspectionCacheWorker;
+
+static void *inspection_cache_worker(void *opaque) {
+  InspectionCacheWorker *worker = (InspectionCacheWorker *)opaque;
+  int iteration;
+
+  for (iteration = 0; iteration < 500; iteration++) {
+    char format[64];
+    char model_path[128];
+    char marker[96];
+    AqliEdgeModelInspection inspection;
+    AqliEdgeModelInspection cached;
+
+    snprintf(format, sizeof(format), "cache-test-%d", worker->worker_id);
+    snprintf(model_path, sizeof(model_path), "memory://inspection-%d",
+             worker->worker_id);
+    snprintf(marker, sizeof(marker), "worker=%d iteration=%d",
+             worker->worker_id, iteration);
+    memset(&inspection, 0, sizeof(inspection));
+    snprintf(inspection.message, sizeof(inspection.message), "%s", marker);
+    inspection.checked = 1;
+
+    store_model_inspection_cache(format, model_path,
+                                 (unsigned long long)iteration,
+                                 (long long)worker->worker_id, &inspection);
+    memset(&cached, 0, sizeof(cached));
+    if (cached_model_inspection(format, model_path,
+                                (unsigned long long)iteration,
+                                (long long)worker->worker_id, &cached) &&
+        strcmp(cached.message, marker) != 0) {
+      worker->failed = 1;
+      return NULL;
+    }
+  }
+  return NULL;
+}
+
+static int test_model_inspection_cache_concurrent_snapshots(void) {
+  enum { WORKER_COUNT = 8 };
+  pthread_t threads[WORKER_COUNT];
+  InspectionCacheWorker workers[WORKER_COUNT];
+  int i;
+
+  for (i = 0; i < WORKER_COUNT; i++) {
+    workers[i].worker_id = i;
+    workers[i].failed = 0;
+    if (pthread_create(&threads[i], NULL, inspection_cache_worker,
+                       &workers[i]) != 0) {
+      int j;
+      for (j = 0; j < i; j++) {
+        (void)pthread_join(threads[j], NULL);
+      }
+      fprintf(stderr, "failed to create inspection-cache worker %d\\n", i);
+      return 0;
+    }
+  }
+  for (i = 0; i < WORKER_COUNT; i++) {
+    if (pthread_join(threads[i], NULL) != 0 || workers[i].failed) {
+      fprintf(stderr, "inspection-cache worker %d failed\\n", i);
+      return 0;
+    }
+  }
+  return 1;
+}
+#endif
 
 static int test_json_unicode_parsing(void) {
   char parsed[128];
