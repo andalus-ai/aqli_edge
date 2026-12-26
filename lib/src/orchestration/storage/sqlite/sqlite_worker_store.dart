@@ -70,16 +70,32 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
         throw StateError('Task changed while worker claim transaction held the write lock');
       }
 
-      await txn.rawInsert(
-        'INSERT INTO worker_leases '
-        '(task_id, lease_id, owner_id, fencing_token, expires_at_us, acquired_at_us) '
-        'VALUES (?, ?, ?, ?, ?, ?) '
-        'ON CONFLICT(task_id) DO UPDATE SET '
-        'lease_id = excluded.lease_id, owner_id = excluded.owner_id, '
-        'fencing_token = excluded.fencing_token, expires_at_us = excluded.expires_at_us, '
-        'acquired_at_us = excluded.acquired_at_us',
-        [taskId, leaseId, ownerId, fencingToken, expiresUs, nowUs],
-      );
+      if (row['fencing_token'] is int) {
+        final replaced = await txn.update(
+          'worker_leases',
+          {
+            'lease_id': leaseId,
+            'owner_id': ownerId,
+            'fencing_token': fencingToken,
+            'expires_at_us': expiresUs,
+            'acquired_at_us': nowUs,
+          },
+          where: 'task_id = ? AND fencing_token = ? AND expires_at_us <= ?',
+          whereArgs: [taskId, previousFence, nowUs],
+        );
+        if (replaced != 1) {
+          throw StateError('Expired worker lease changed during reclaim');
+        }
+      } else {
+        await txn.insert('worker_leases', {
+          'task_id': taskId,
+          'lease_id': leaseId,
+          'owner_id': ownerId,
+          'fencing_token': fencingToken,
+          'expires_at_us': expiresUs,
+          'acquired_at_us': nowUs,
+        });
+      }
 
       final eventType = wasQueued ? 'running' : 'workerReclaimed';
       final eventId = '$taskId:$eventType:$fencingToken';
