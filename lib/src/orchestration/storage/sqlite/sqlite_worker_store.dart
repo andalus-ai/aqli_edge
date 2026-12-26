@@ -221,9 +221,14 @@ final class AqliEdgeSqliteWorkerStore implements AqliEdgeWorkerStore {
   Future<AqliEdgeLeaseMutation> recordCheckpoint({
     required AqliEdgeWorkerLease lease,
     required AqliEdgeStageCheckpoint checkpoint,
+    required DateTime now,
   }) async {
+    _requireUtc(now, 'now');
+    if (checkpoint.recordedAt.isAfter(now)) {
+      throw ArgumentError.value(checkpoint.recordedAt, 'checkpoint.recordedAt', 'Cannot be in the future');
+    }
     return _database.transaction((txn) async {
-      final state = await _leaseState(txn, lease, checkpoint.recordedAt);
+      final state = await _leaseState(txn, lease, now);
       if (state == _LeaseState.missing) return AqliEdgeLeaseMutation.leaseLost;
       if (state == _LeaseState.terminal) return AqliEdgeLeaseMutation.taskTerminal;
       if (state == _LeaseState.cancelled) return AqliEdgeLeaseMutation.taskCancelled;
