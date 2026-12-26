@@ -24,6 +24,6 @@ jobs:
         with:
           components: clippy
       - name: Test registry
-        run: cargo test --manifest-path rust/session_registry/Cargo.toml --locked
+        run: cargo test --manifest-path rust/session_registry/Cargo.toml
       - name: Lint registry
         run: cargo clippy --manifest-path rust/session_registry/Cargo.toml --all-targets --locked -- -D warnings
