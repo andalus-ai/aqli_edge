@@ -141,7 +141,7 @@ impl SessionRegistry {
             match slot.state {
                 SlotState::Active => slot.state = SlotState::Closing,
                 SlotState::Closing => return Err(RegistryError::Closing),
-                SlotState::Free | SlotState::Reserved => {
+                SlotState::Free | SlotState::Reserved | SlotState::Retired => {
                     return Err(RegistryError::InvalidHandle);
                 }
             }
