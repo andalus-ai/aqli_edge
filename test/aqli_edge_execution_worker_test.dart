@@ -66,19 +66,19 @@ final class FakeStore implements AqliEdgeWorkerStore {
   }
 
   @override
-  Future<AqliEdgeLeaseMutation> completeAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerCompletion completion, required DateTime completedAt}) async {
+  Future<AqliEdgeLeaseMutation> completeAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerCompletion completion, required DateTime completedAt, required DateTime now}) async {
     completeCalls++;
     return terminalResult;
   }
 
   @override
-  Future<AqliEdgeLeaseMutation> failAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerFailure failure, required DateTime failedAt}) async {
+  Future<AqliEdgeLeaseMutation> failAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerFailure failure, required DateTime failedAt, required DateTime now}) async {
     failCalls++;
     return terminalResult;
   }
 
   @override
-  Future<AqliEdgeLeaseMutation> cancelAtomically({required AqliEdgeWorkerLease lease, required DateTime cancelledAt}) async {
+  Future<AqliEdgeLeaseMutation> cancelAtomically({required AqliEdgeWorkerLease lease, required DateTime cancelledAt, required DateTime now}) async {
     cancelCalls++;
     return terminalResult;
   }
