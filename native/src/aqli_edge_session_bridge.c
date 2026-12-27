@@ -100,6 +100,13 @@ uint32_t aqli_edge_session_bridge_open(
     return status;
   }
   if (published_handle == 0 || published_handle != reserved_handle) {
+    /* Publication consumed the reservation. Retire the unexpected published
+     * handle before rolling backend resources back. */
+    if (published_handle != 0) {
+      (void)aqli_edge_registry_close(bridge->registry, published_handle);
+    } else {
+      (void)aqli_edge_registry_close(bridge->registry, reserved_handle);
+    }
     if (rollback != NULL) {
       (void)rollback(reserved_handle, user_data);
     }
