@@ -10,7 +10,7 @@ owning module's documentation, not duplicated here.
 | Capability | `lib/aqli_edge_capability.dart`, `lib/src/capability/` | Capability manifests, compatibility and readiness evidence | Task lifecycle or worker leases |
 | Orchestration domain | `lib/src/orchestration/domain/` | Tasks, plans, events, IDs, errors, state machine | SQL, channels, native pointers |
 | Orchestration application | `lib/src/orchestration/application/` | Coordinators, worker lifecycle, use cases | Database queries or native interpreters |
-| Orchestration storage | `lib/src/orchestration/storage/sqlite/` | SQLite migrations, transaction mapping, durable acceptance and queue admission | Duplicated domain policy or inference execution |
+| Orchestration storage | `lib/src/orchestration/storage/sqlite/` | SQLite migrations, atomic acceptance/queue admission, fenced worker leases, checkpoints and terminal recovery | Duplicated domain policy or inference execution |
 | Scheduling | `lib/src/scheduling/` | Capacity assessment and scheduling decisions | Durable acceptance or inference |
 | Native FFI | `lib/aqli_edge_ffi.dart` and platform native sources | ABI, native ownership, interop | Application task state machine |
 | Method channel | `lib/aqli_edge_method_channel.dart` | Flutter platform channel contract | Orchestration or persistence policy |

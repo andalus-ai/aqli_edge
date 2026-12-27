@@ -37,7 +37,7 @@ final class AqliEdgeWorkerLease {
   final String reservationId;
 }
 
-enum AqliEdgeLeaseMutation { applied, leaseLost, taskCancelled, taskTerminal }
+enum AqliEdgeLeaseMutation { applied, leaseLost, taskCancelled, taskTerminal, checkpointConflict }
 
 enum AqliEdgeWorkerDisposition {
   idle,
@@ -114,28 +114,40 @@ abstract interface class AqliEdgeWorkerStore {
     required DateTime leaseExpiresAt,
   });
 
-  Future<bool> isCancellationRequested(AqliEdgeWorkerLease lease);
+  Future<bool> isCancellationRequested(
+    AqliEdgeWorkerLease lease, {
+    required DateTime now,
+  });
+
+  Future<bool> requestCancellation({
+    required AqliEdgeTaskId taskId,
+    required DateTime requestedAt,
+  });
 
   Future<AqliEdgeLeaseMutation> recordCheckpoint({
     required AqliEdgeWorkerLease lease,
     required AqliEdgeStageCheckpoint checkpoint,
+    required DateTime now,
   });
 
   Future<AqliEdgeLeaseMutation> completeAtomically({
     required AqliEdgeWorkerLease lease,
     required AqliEdgeWorkerCompletion completion,
     required DateTime completedAt,
+    required DateTime now,
   });
 
   Future<AqliEdgeLeaseMutation> failAtomically({
     required AqliEdgeWorkerLease lease,
     required AqliEdgeWorkerFailure failure,
     required DateTime failedAt,
+    required DateTime now,
   });
 
   Future<AqliEdgeLeaseMutation> cancelAtomically({
     required AqliEdgeWorkerLease lease,
     required DateTime cancelledAt,
+    required DateTime now,
   });
 }
 
@@ -174,7 +186,11 @@ final class AqliEdgeWorkerContext {
 
   Future<void> checkpoint(AqliEdgeStageCheckpoint checkpoint) async {
     await throwIfCancelled();
-    final result = await _store.recordCheckpoint(lease: lease, checkpoint: checkpoint)
+    final result = await _store.recordCheckpoint(
+      lease: lease,
+      checkpoint: checkpoint,
+      now: _utcNow(),
+    )
         .catchError((Object error) => throw _persistenceError(error));
     if (result != AqliEdgeLeaseMutation.applied) {
       throw _leaseException(result);
@@ -183,7 +199,7 @@ final class AqliEdgeWorkerContext {
 
   Future<void> throwIfCancelled() async {
     cancellationToken.throwIfCancelled();
-    final requested = await _store.isCancellationRequested(lease)
+    final requested = await _store.isCancellationRequested(lease, now: _utcNow())
         .catchError((Object error) => throw _persistenceError(error));
     if (requested) {
       cancellationToken.cancel();
@@ -204,7 +220,9 @@ final class AqliEdgeWorkerContext {
       AqliEdgeOrchestrationException(
         code: result == AqliEdgeLeaseMutation.taskCancelled
             ? AqliEdgeOrchestrationErrorCode.cancelled
-            : AqliEdgeOrchestrationErrorCode.persistenceUnavailable,
+            : result == AqliEdgeLeaseMutation.checkpointConflict
+                ? AqliEdgeOrchestrationErrorCode.invalidTask
+                : AqliEdgeOrchestrationErrorCode.persistenceUnavailable,
         message: 'Worker lease no longer authorizes mutation: ${result.name}',
         taskId: lease.taskId.value,
         retryable: result == AqliEdgeLeaseMutation.leaseLost,
@@ -264,7 +282,12 @@ final class AqliEdgeExecutionWorker {
     } on AqliEdgeOrchestrationException catch (error) {
       if (error.code == AqliEdgeOrchestrationErrorCode.persistenceUnavailable) rethrow;
       if (error.code == AqliEdgeOrchestrationErrorCode.cancelled) {
-        final result = await _store.cancelAtomically(lease: lease, cancelledAt: _now());
+        final cancelledAt = _now();
+        final result = await _store.cancelAtomically(
+          lease: lease,
+          cancelledAt: cancelledAt,
+          now: _now(),
+        );
         return _terminalDisposition(result, AqliEdgeWorkerDisposition.cancelled);
       }
       final result = await _store.failAtomically(
@@ -275,6 +298,7 @@ final class AqliEdgeExecutionWorker {
           retryable: error.retryable,
         ),
         failedAt: _now(),
+        now: _now(),
       );
       return _terminalDisposition(result, AqliEdgeWorkerDisposition.failed);
     } catch (error) {
@@ -286,6 +310,7 @@ final class AqliEdgeExecutionWorker {
           retryable: false,
         ),
         failedAt: _now(),
+        now: _now(),
       );
       return _terminalDisposition(result, AqliEdgeWorkerDisposition.failed);
     }
@@ -297,6 +322,7 @@ final class AqliEdgeExecutionWorker {
       lease: lease,
       completion: completion,
       completedAt: _now(),
+      now: _now(),
     );
     return _terminalDisposition(result, AqliEdgeWorkerDisposition.completed);
   }
@@ -320,6 +346,8 @@ final class AqliEdgeExecutionWorker {
         return AqliEdgeWorkerDisposition.cancelled;
       case AqliEdgeLeaseMutation.taskTerminal:
         return AqliEdgeWorkerDisposition.idle;
+      case AqliEdgeLeaseMutation.checkpointConflict:
+        return AqliEdgeWorkerDisposition.failed;
     }
   }
 }

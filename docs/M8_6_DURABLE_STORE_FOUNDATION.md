@@ -8,17 +8,17 @@ and transaction boundary so those contracts can be implemented without
 weakening ACID guarantees.
 
 SQLite is the initial target because it is embedded and local-first. The
-versioned SQL migration is in `docs/storage/0001_orchestration.sql`; the
-initial Dart adapter is implemented in M8.6.1. It covers acceptance and queue
-admission only. Durable worker lease/checkpoint/terminal storage remains a
-separate required implementation before workers can use SQLite in production.
+versioned SQL migration is in `docs/storage/0001_orchestration.sql`. M8.6.1
+implements durable acceptance and queue admission; M8.6.2 implements fenced
+worker claims, lease recovery, checkpoints, cancellation and terminal writes.
+Outbox dispatch and operational recovery verification remain outstanding.
 
 ## Ownership
 
 Infrastructure lives under
-`lib/src/orchestration/storage/sqlite/`. It implements the existing
-`AqliEdgeTransactionalTaskStore` and, in a later increment,
-`AqliEdgeWorkerStore` ports using one transaction owner. Domain/application
+`lib/src/orchestration/storage/sqlite/`. It implements
+`AqliEdgeTransactionalTaskStore` and `AqliEdgeWorkerStore` using one
+transaction owner and one injected database connection. Domain/application
 remain database-neutral. Do not expose SQLite row types in public APIs.
 
 Large audio, image, tensor and model artifacts stay in managed or
@@ -37,17 +37,20 @@ checksummed schema migration history.
 - **Accept:** task + unique (scope,key) idempotency record + accepted event +
   outbox record commit together. Same key/fingerprint replays the original
   task; different fingerprint conflicts.
-- **Queue:** compare task version and live capacity, reserve all resource
+- **Queue:** compare task version and capacity snapshot, reserve all resource
   dimensions, persist plan, append legal transitions and queued outbox event
   together. Any failed precondition rolls back every write.
-- **Claim:** serialize competing workers, claim queued/expired work, increment
-  per-task fencing generation and install lease atomically.
+- **Claim/reclaim:** serialize competing workers, claim queued or expired
+  running work, increment the per-task fencing generation and task version,
+  and install the new lease atomically.
 - **Renew/checkpoint:** compare task, lease ID, owner and fencing token; reject
-  expired or stale generations. Checkpoint sequence is monotonic; duplicate
-  sequence is accepted only for identical content.
+  expired or stale generations. Checkpoint sequence is monotonic; identical
+  content replay is idempotent and conflicting replay is rejected.
+- **Cancellation:** persist a cooperative cancellation flag. The terminal
+  transaction resolves cancellation against completion/failure.
 - **Terminal:** completion/failure/cancellation wins one conditional terminal
   transition; persist terminal event/metadata, release reservation exactly
-  once, invalidate lease and append outbox record in one transaction.
+  once, invalidate the lease and append outbox record in one transaction.
 - **Outbox:** insert with domain change; dispatch at-least-once outside the
   transaction; mark delivered idempotently and deduplicate consumers by ID.
 
@@ -72,12 +75,13 @@ version. Never edit a released migration; add a forward migration.
 2. Same key with different fingerprint yields conflict.
 3. Crash at every write boundary yields full commit or rollback.
 4. Concurrent queue admission cannot over-reserve capacity.
-5. Lease reclaim increments fencing generation.
-6. Old-generation renew/checkpoint/terminal mutations are rejected.
-7. Checkpoint replay/conflict is deterministic.
-8. Cancellation/completion race has one terminal winner.
-9. Reservation release and outbox append occur exactly once per terminal commit.
-10. Migration, backup, restore, WAL recovery and corruption paths are tested.
+5. Concurrent workers cannot claim one task simultaneously.
+6. Lease reclaim increments fencing generation.
+7. Old-generation renew/checkpoint/terminal mutations are rejected.
+8. Checkpoint replay/conflict is deterministic.
+9. Cancellation/completion race has one terminal winner.
+10. Reservation release and outbox append occur exactly once per terminal commit.
+11. Migration, backup, restore, WAL recovery and corruption paths are tested.
 
 ## Rust boundary
 

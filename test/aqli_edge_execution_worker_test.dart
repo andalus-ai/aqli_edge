@@ -54,28 +54,31 @@ final class FakeStore implements AqliEdgeWorkerStore {
   }
 
   @override
-  Future<bool> isCancellationRequested(AqliEdgeWorkerLease lease) async => cancellationRequested;
+  Future<bool> isCancellationRequested(AqliEdgeWorkerLease lease, {required DateTime now}) async => cancellationRequested;
 
   @override
-  Future<AqliEdgeLeaseMutation> recordCheckpoint({required AqliEdgeWorkerLease lease, required AqliEdgeStageCheckpoint checkpoint}) async {
+  Future<bool> requestCancellation({required AqliEdgeTaskId taskId, required DateTime requestedAt}) async => true;
+
+  @override
+  Future<AqliEdgeLeaseMutation> recordCheckpoint({required AqliEdgeWorkerLease lease, required AqliEdgeStageCheckpoint checkpoint, required DateTime now}) async {
     checkpointCalls++;
     return AqliEdgeLeaseMutation.applied;
   }
 
   @override
-  Future<AqliEdgeLeaseMutation> completeAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerCompletion completion, required DateTime completedAt}) async {
+  Future<AqliEdgeLeaseMutation> completeAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerCompletion completion, required DateTime completedAt, required DateTime now}) async {
     completeCalls++;
     return terminalResult;
   }
 
   @override
-  Future<AqliEdgeLeaseMutation> failAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerFailure failure, required DateTime failedAt}) async {
+  Future<AqliEdgeLeaseMutation> failAtomically({required AqliEdgeWorkerLease lease, required AqliEdgeWorkerFailure failure, required DateTime failedAt, required DateTime now}) async {
     failCalls++;
     return terminalResult;
   }
 
   @override
-  Future<AqliEdgeLeaseMutation> cancelAtomically({required AqliEdgeWorkerLease lease, required DateTime cancelledAt}) async {
+  Future<AqliEdgeLeaseMutation> cancelAtomically({required AqliEdgeWorkerLease lease, required DateTime cancelledAt, required DateTime now}) async {
     cancelCalls++;
     return terminalResult;
   }
