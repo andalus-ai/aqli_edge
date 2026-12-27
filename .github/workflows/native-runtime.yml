@@ -1,0 +1,36 @@
+name: Native Runtime
+
+on:
+  pull_request:
+    paths:
+      - "native/**"
+      - ".github/workflows/native-runtime.yml"
+  push:
+    branches: [main]
+    paths:
+      - "native/**"
+      - ".github/workflows/native-runtime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    name: Native C tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build/native --parallel
+
+      - name: Test
+        run: ctest --test-dir build/native --output-on-failure

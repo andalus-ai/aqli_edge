@@ -3,12 +3,15 @@ package tech.kayys.aqli_edge
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
@@ -29,17 +32,24 @@ internal class AndroidAudioCapture {
     private var generation = 0L
     private var audioManager: AudioManager? = null
     private var audioFocusHeld = false
+    private var audioFocusRequest: AudioFocusRequest? = null
     private var terminalFailure: AudioCaptureException? = null
     private var routedInputDeviceId: Int? = null
     private var audioDeviceCallbackRegistered = false
     private val audioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-            val activeRoute = synchronized(this@AndroidAudioCapture) { routedInputDeviceId }
-                ?: return
-            if (removedDevices.any { it.isSource && it.id == activeRoute }) {
+            val routeRemoved = synchronized(this@AndroidAudioCapture) {
+                val activeRoute = routedInputDeviceId
+                if (activeRoute == null) {
+                    removedDevices.any { it.isSource }
+                } else {
+                    removedDevices.any { it.isSource && it.id == activeRoute }
+                }
+            }
+            if (routeRemoved) {
                 stopForInterruption(
                     "AQLI_EDGE_AUDIO_DEVICE_UNAVAILABLE",
-                    "The active microphone input route was disconnected"
+                    "The active microphone input route was disconnected or could not be verified"
                 )
             }
         }
@@ -75,16 +85,7 @@ internal class AndroidAudioCapture {
         val nativeBufferBytes = maxOf(minBuffer, requestedFrameBytes * 2)
         val manager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: throw AudioCaptureException("AQLI_EDGE_AUDIO_INITIALIZATION_FAILED", "Android AudioManager is unavailable")
-        val focusResult = manager.requestAudioFocus(
-            audioFocusListener,
-            AudioManager.STREAM_VOICE_CALL,
-            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
-        )
-        if (focusResult != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
-            throw AudioCaptureException("AQLI_EDGE_AUDIO_INTERRUPTED", "Android audio focus was not granted")
-        }
-        audioManager = manager
-        audioFocusHeld = true
+        acquireAudioFocus(manager)
         val candidate = try {
             AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -126,6 +127,7 @@ internal class AndroidAudioCapture {
         }
         terminalFailure = null
         recorder = candidate
+        audioManager = manager
         routedInputDeviceId = candidate.routedDevice?.takeIf { it.isSource }?.id
         sampleRateHz = requestedRate
         channelCount = requestedChannels
@@ -138,6 +140,38 @@ internal class AndroidAudioCapture {
             "frameBytes" to frameBytes,
             "nativeBufferBytes" to nativeBufferBytes
         )
+    }
+
+    private fun acquireAudioFocus(manager: AudioManager) {
+        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(audioFocusListener, Handler(Looper.getMainLooper()))
+                .setWillPauseWhenDucked(true)
+                .build()
+            val status = manager.requestAudioFocus(request)
+            if (status == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                audioFocusRequest = request
+            }
+            status
+        } else {
+            manager.requestAudioFocus(
+                audioFocusListener,
+                AudioManager.STREAM_VOICE_CALL,
+                AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+            )
+        }
+        if (result != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            audioFocusRequest = null
+            throw AudioCaptureException("AQLI_EDGE_AUDIO_INTERRUPTED", "Android audio focus was not granted")
+        }
+        audioManager = manager
+        audioFocusHeld = true
     }
 
     fun readFrame(): Map<String, Any> {
@@ -158,8 +192,6 @@ internal class AndroidAudioCapture {
                     throw AudioCaptureException("AQLI_EDGE_AUDIO_CANCELLED", "Audio capture was stopped while a frame was being read")
                 }
             }
-            // Non-blocking reads let stop() invalidate the session without
-            // waiting behind a blocked read on the Flutter method executor.
             val count = active.read(payload, offset, payload.size - offset, AudioRecord.READ_NON_BLOCKING)
             when {
                 count > 0 -> offset += count
@@ -212,7 +244,15 @@ internal class AndroidAudioCapture {
 
     private fun abandonAudioFocus() {
         if (!audioFocusHeld) return
-        audioManager?.abandonAudioFocus(audioFocusListener)
+        val manager = audioManager
+        if (manager != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                audioFocusRequest?.let { manager.abandonAudioFocusRequest(it) }
+            } else {
+                manager.abandonAudioFocus(audioFocusListener)
+            }
+        }
+        audioFocusRequest = null
         audioFocusHeld = false
         audioManager = null
     }
