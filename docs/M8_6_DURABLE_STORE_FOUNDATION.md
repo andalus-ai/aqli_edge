@@ -7,19 +7,19 @@ lifecycle contracts. M8.6 establishes a versioned relational persistence model
 and transaction boundary so those contracts can be implemented without
 weakening ACID guarantees.
 
-SQLite is the initial target because it is embedded and local-first. The SQL
-migration in `docs/storage/0001_orchestration.sql` is a schema artifact, not a
-claim that a production adapter is already implemented. The concrete adapter
-and fault-injection suite are required before enabling durable workers in
-production.
+SQLite is the initial target because it is embedded and local-first. The
+versioned SQL migration is in `docs/storage/0001_orchestration.sql`; the
+initial Dart adapter is implemented in M8.6.1. It covers acceptance and queue
+admission only. Durable worker lease/checkpoint/terminal storage remains a
+separate required implementation before workers can use SQLite in production.
 
 ## Ownership
 
-Implement infrastructure under
+Infrastructure lives under
 `lib/src/orchestration/storage/sqlite/`. It implements the existing
-`AqliEdgeTransactionalTaskStore` and `AqliEdgeWorkerStore` ports using one
-transaction owner. Domain/application remain database-neutral. Do not expose
-SQLite row types in public APIs.
+`AqliEdgeTransactionalTaskStore` and, in a later increment,
+`AqliEdgeWorkerStore` ports using one transaction owner. Domain/application
+remain database-neutral. Do not expose SQLite row types in public APIs.
 
 Large audio, image, tensor and model artifacts stay in managed or
 content-addressed artifact storage. Persist only opaque references, sizes and
@@ -56,12 +56,12 @@ Never run inference or external callbacks inside a database transaction.
 ## SQLite operational policy
 
 Enable and verify foreign keys on every connection. Use WAL where supported;
-choose documented synchronous durability settings per platform. Keep writes
-short, define isolate/connection ownership, and use bounded busy timeout and
-bounded retries only for known transient lock errors. Store UTC epoch
-microseconds as integers. Backups must be SQLite-consistent snapshots,
-including WAL state. Never silently recreate a database containing acknowledged
-tasks after corruption.
+use FULL synchronous durability for the initial adapter. Keep writes short,
+define isolate/connection ownership, and use bounded busy timeout and bounded
+retries only for known transient lock errors. Store UTC epoch microseconds as
+integers. Backups must be SQLite-consistent snapshots, including WAL state.
+Never silently recreate a database containing acknowledged tasks after
+corruption.
 
 Migrations are ordered, checksummed and tested from every supported prior
 version. Never edit a released migration; add a forward migration.
@@ -81,8 +81,6 @@ version. Never edit a released migration; add a forward migration.
 
 ## Rust boundary
 
-Do not add a SQLite binding merely to make the schema appear implemented.
-Select a maintained binding after verifying OS/ABI coverage, transaction
-semantics, WAL, isolate behavior and maintenance status. Dart remains the
-initial transaction owner. Rust may own a measured native hot path later, but
-never split one logical ACID transaction across Dart and Rust calls.
+Dart remains the initial transaction owner. Rust may own a measured native hot
+path later, but never split one logical ACID transaction across Dart and Rust
+calls.
