@@ -168,6 +168,28 @@ void main() {
     });
   });
 
+  test('publisher completing after lease expiry cannot acknowledge stale claim', () async {
+    final dispatcher = AqliEdgeOutboxDispatcher(
+      store: store,
+      publish: (event) async {},
+    );
+    final result = await dispatcher.dispatchBatch(
+      ownerId: 'dispatcher-a',
+      now: now,
+      leaseExpiresAt: now.add(const Duration(seconds: 1)),
+      clock: () => now.add(const Duration(seconds: 2)),
+    );
+
+    expect(result.leaseLost, 1);
+    expect((await db.query('outbox_events')).single['delivered_at_us'], isNull);
+    final reclaimed = (await store.claimAvailable(
+      ownerId: 'dispatcher-b',
+      now: now.add(const Duration(seconds: 2)),
+      leaseExpiresAt: now.add(const Duration(seconds: 32)),
+    )).single;
+    expect(reclaimed.fencingToken, 2);
+  });
+
   test('dispatcher publishes outside transaction and records failures safely', () async {
     var publisherCalls = 0;
     final dispatcher = AqliEdgeOutboxDispatcher(
