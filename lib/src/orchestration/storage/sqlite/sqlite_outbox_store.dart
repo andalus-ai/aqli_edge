@@ -22,6 +22,7 @@ final class AqliEdgeSqliteOutboxStore implements AqliEdgeOutboxStore {
     required DateTime now,
     required DateTime leaseExpiresAt,
     int limit = 16,
+    int maxAttempts = 12,
   }) async {
     _requireUtc(now, 'now');
     _requireUtc(leaseExpiresAt, 'leaseExpiresAt');
@@ -32,18 +33,39 @@ final class AqliEdgeSqliteOutboxStore implements AqliEdgeOutboxStore {
     if (limit < 1 || limit > 100) {
       throw ArgumentError.value(limit, 'limit', 'Must be between 1 and 100');
     }
+    if (maxAttempts < 1) {
+      throw ArgumentError.value(maxAttempts, 'maxAttempts');
+    }
 
     return _database.transaction((txn) async {
       final nowUs = _micros(now);
+      // A dispatcher that repeatedly crashes after claiming cannot keep an
+      // event leased forever. Once its claim budget is exhausted, expiry
+      // transitions the event to a durable dead-letter state.
+      await txn.update(
+        'outbox_events',
+        {
+          'dead_lettered_at_us': nowUs,
+          'delivery_lease_id': null,
+          'delivery_owner_id': null,
+          'delivery_expires_at_us': null,
+          'last_error_code': 'attempt_limit_exhausted',
+        },
+        where: 'delivered_at_us IS NULL AND dead_lettered_at_us IS NULL '
+            'AND attempts >= ? AND available_at_us <= ? '
+            'AND (delivery_lease_id IS NULL OR delivery_expires_at_us <= ?)',
+        whereArgs: [maxAttempts, nowUs, nowUs],
+      );
       final rows = await txn.rawQuery(
         'SELECT event_id, task_id, event_type, payload_json, attempts, '
         'created_at_us, delivery_fencing_token '
         'FROM outbox_events '
         'WHERE delivered_at_us IS NULL AND dead_lettered_at_us IS NULL '
         'AND available_at_us <= ? '
+        'AND attempts < ? '
         'AND (delivery_lease_id IS NULL OR delivery_expires_at_us <= ?) '
         'ORDER BY created_at_us ASC, event_id ASC LIMIT ?',
-        [nowUs, nowUs, limit],
+        [nowUs, maxAttempts, nowUs, limit],
       );
       final leases = <AqliEdgeOutboxLease>[];
       for (final row in rows) {
@@ -65,9 +87,10 @@ final class AqliEdgeSqliteOutboxStore implements AqliEdgeOutboxStore {
           },
           where: 'event_id = ? AND delivered_at_us IS NULL '
               'AND dead_lettered_at_us IS NULL AND available_at_us <= ? '
+              'AND attempts < ? '
               'AND (delivery_lease_id IS NULL OR delivery_expires_at_us <= ?) '
               'AND delivery_fencing_token = ?',
-          whereArgs: [eventId, nowUs, nowUs, previousFence],
+          whereArgs: [eventId, nowUs, maxAttempts, nowUs, previousFence],
         );
         if (updated != 1) continue;
         leases.add(AqliEdgeOutboxLease(
