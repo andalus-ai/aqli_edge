@@ -186,6 +186,7 @@ void main() {
       ownerId: 'dispatcher-a',
       now: now,
       leaseExpiresAt: now.add(const Duration(seconds: 30)),
+      clock: () => now,
     );
     expect(failed.rescheduled, 1);
     expect((await db.query('outbox_events')).single['last_error_code'],
@@ -195,6 +196,7 @@ void main() {
       ownerId: 'dispatcher-b',
       now: now.add(const Duration(seconds: 1)),
       leaseExpiresAt: now.add(const Duration(seconds: 31)),
+      clock: () => now.add(const Duration(seconds: 1)),
     );
     expect(succeeded.delivered, 1);
     expect((await db.query('outbox_events')).single['delivered_at_us'],
