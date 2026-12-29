@@ -100,6 +100,7 @@ final class AqliEdgeOutboxDispatcher {
     required String ownerId,
     required DateTime now,
     required DateTime leaseExpiresAt,
+    required DateTime Function() clock,
     int limit = 16,
   }) async {
     if (!now.isUtc || !leaseExpiresAt.isUtc ||
@@ -119,10 +120,14 @@ final class AqliEdgeOutboxDispatcher {
     for (final event in claimed) {
       try {
         await _publish(event);
+        final completedAt = clock();
+        if (!completedAt.isUtc) {
+          throw ArgumentError.value(completedAt, 'clock', 'Must return UTC');
+        }
         final result = await _store.acknowledge(
           lease: event,
-          deliveredAt: now,
-          now: now,
+          deliveredAt: completedAt,
+          now: completedAt,
         );
         if (result == AqliEdgeOutboxMutation.applied ||
             result == AqliEdgeOutboxMutation.alreadyDelivered) {
@@ -132,12 +137,16 @@ final class AqliEdgeOutboxDispatcher {
         }
       } catch (_) {
         // Do not persist exception text: it may contain payloads or secrets.
+        final failedAt = clock();
+        if (!failedAt.isUtc) {
+          throw ArgumentError.value(failedAt, 'clock', 'Must return UTC');
+        }
         final delay = _backoffForAttempt(event.attempt);
         final result = await _store.reschedule(
           lease: event,
-          failedAt: now,
-          now: now,
-          availableAt: now.add(delay),
+          failedAt: failedAt,
+          now: failedAt,
+          availableAt: failedAt.add(delay),
           errorCode: 'publisher_failure',
           maxAttempts: maxAttempts,
         );
