@@ -118,35 +118,24 @@ final class AqliEdgeOutboxDispatcher {
     var deadLettered = 0;
     var leaseLost = 0;
     for (final event in claimed) {
+      var publishFailed = false;
       try {
         await _publish(event);
-        final completedAt = clock();
-        if (!completedAt.isUtc) {
-          throw ArgumentError.value(completedAt, 'clock', 'Must return UTC');
-        }
-        final result = await _store.acknowledge(
-          lease: event,
-          deliveredAt: completedAt,
-          now: completedAt,
-        );
-        if (result == AqliEdgeOutboxMutation.applied ||
-            result == AqliEdgeOutboxMutation.alreadyDelivered) {
-          delivered++;
-        } else {
-          leaseLost++;
-        }
       } catch (_) {
         // Do not persist exception text: it may contain payloads or secrets.
-        final failedAt = clock();
-        if (!failedAt.isUtc) {
-          throw ArgumentError.value(failedAt, 'clock', 'Must return UTC');
-        }
+        publishFailed = true;
+      }
+      final finishedAt = clock();
+      if (!finishedAt.isUtc) {
+        throw ArgumentError.value(finishedAt, 'clock', 'Must return UTC');
+      }
+      if (publishFailed) {
         final delay = _backoffForAttempt(event.attempt);
         final result = await _store.reschedule(
           lease: event,
-          failedAt: failedAt,
-          now: failedAt,
-          availableAt: failedAt.add(delay),
+          failedAt: finishedAt,
+          now: finishedAt,
+          availableAt: finishedAt.add(delay),
           errorCode: 'publisher_failure',
           maxAttempts: maxAttempts,
         );
@@ -154,6 +143,18 @@ final class AqliEdgeOutboxDispatcher {
           rescheduled++;
         } else if (result == AqliEdgeOutboxMutation.deadLettered) {
           deadLettered++;
+        } else {
+          leaseLost++;
+        }
+      } else {
+        final result = await _store.acknowledge(
+          lease: event,
+          deliveredAt: finishedAt,
+          now: finishedAt,
+        );
+        if (result == AqliEdgeOutboxMutation.applied ||
+            result == AqliEdgeOutboxMutation.alreadyDelivered) {
+          delivered++;
         } else {
           leaseLost++;
         }
