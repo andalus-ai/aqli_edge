@@ -40,3 +40,4 @@ flutter:
     - assets/aqli_edge_build.json
     - assets/aqli_edge_capability.json
     - docs/storage/0001_orchestration.sql
+    - docs/storage/0002_outbox_delivery.sql
