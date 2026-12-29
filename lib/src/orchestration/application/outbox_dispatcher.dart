@@ -179,7 +179,7 @@ final class AqliEdgeOutboxDispatcher {
       micros *= 2;
     }
     return Duration(
-      microseconds: micros.clamp(0, maxBackoff.inMicroseconds),
+      microseconds: micros.clamp(0, maxBackoff.inMicroseconds).toInt(),
     );
   }
 }
