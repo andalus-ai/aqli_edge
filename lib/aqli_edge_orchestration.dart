@@ -11,3 +11,5 @@ export 'src/orchestration/domain/pipeline.dart';
 export 'src/orchestration/domain/task.dart';
 export 'src/orchestration/domain/task_state_machine.dart';
 export 'src/orchestration/validation/pipeline_validator.dart';
+
+export 'src/orchestration/application/outbox_dispatcher.dart';
