@@ -143,6 +143,26 @@ void main() {
       expect(retry.attempt, 2);
     });
 
+    test('repeated process crashes exhaust claim budget after lease expiry', () async {
+      await store.claimAvailable(
+        ownerId: 'dispatcher-a',
+        now: now,
+        leaseExpiresAt: now.add(const Duration(seconds: 5)),
+        maxAttempts: 1,
+      );
+
+      expect(await store.claimAvailable(
+        ownerId: 'dispatcher-b',
+        now: now.add(const Duration(seconds: 5)),
+        leaseExpiresAt: now.add(const Duration(seconds: 35)),
+        maxAttempts: 1,
+      ), isEmpty);
+      final row = (await db.query('outbox_events')).single;
+      expect(row['dead_lettered_at_us'],
+          now.add(const Duration(seconds: 5)).microsecondsSinceEpoch);
+      expect(row['last_error_code'], 'attempt_limit_exhausted');
+    });
+
     test('poison event is dead-lettered after configured attempts', () async {
       final first = (await store.claimAvailable(
         ownerId: 'dispatcher-a',
