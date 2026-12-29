@@ -48,6 +48,7 @@ abstract interface class AqliEdgeOutboxStore {
     required DateTime now,
     required DateTime leaseExpiresAt,
     int limit = 16,
+    int maxAttempts = 12,
   });
 
   Future<AqliEdgeOutboxMutation> acknowledge({
@@ -112,6 +113,7 @@ final class AqliEdgeOutboxDispatcher {
       now: now,
       leaseExpiresAt: leaseExpiresAt,
       limit: limit,
+      maxAttempts: maxAttempts,
     );
     var delivered = 0;
     var rescheduled = 0;
