@@ -9,7 +9,7 @@ owning module's documentation, not duplicated here.
 | Audio | `lib/aqli_edge_audio.dart`, `lib/src/audio/` | Audio contracts and processing | Model lifecycle or generic task persistence |
 | Capability | `lib/aqli_edge_capability.dart`, `lib/src/capability/` | Capability manifests, compatibility and readiness evidence | Task lifecycle or worker leases |
 | Orchestration domain | `lib/src/orchestration/domain/` | Tasks, plans, events, IDs, errors, state machine | SQL, channels, native pointers |
-| Orchestration application | `lib/src/orchestration/application/` | Coordinators, worker lifecycle, use cases | Database queries or native interpreters |
+| Orchestration application | `lib/src/orchestration/application/` | Coordinators, worker lifecycle, outbox dispatch and use cases | Database queries or native interpreters |
 | Orchestration storage | `lib/src/orchestration/storage/sqlite/` | SQLite migrations, atomic acceptance/queue admission, fenced worker leases, checkpoints, terminal recovery and fenced outbox delivery | Duplicated domain policy or inference execution |
 | Scheduling | `lib/src/scheduling/` | Capacity assessment and scheduling decisions | Durable acceptance or inference |
 | Native FFI | `lib/aqli_edge_ffi.dart` and platform native sources | ABI, native ownership, interop | Application task state machine |
