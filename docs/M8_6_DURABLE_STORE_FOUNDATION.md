@@ -10,8 +10,9 @@ weakening ACID guarantees.
 SQLite is the initial target because it is embedded and local-first. The
 versioned SQL migration is in `docs/storage/0001_orchestration.sql`. M8.6.1
 implements durable acceptance and queue admission; M8.6.2 implements fenced
-worker claims, lease recovery, checkpoints, cancellation and terminal writes.
-Outbox dispatch and operational recovery verification remain outstanding.
+worker claims, lease recovery, checkpoints, cancellation and terminal writes;
+M8.6.3 implements fenced at-least-once outbox delivery, retry and dead-letter
+state. Operational crash and platform recovery verification remain outstanding.
 
 ## Ownership
 
