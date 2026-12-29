@@ -214,7 +214,7 @@ final class AqliEdgeSqliteOutboxStore implements AqliEdgeOutboxStore {
   static void _requireToken(String value, String field) {
     if (value.trim().isEmpty || value.length > 200 ||
         value.contains('/') || value.contains(String.fromCharCode(92)) ||
-        RegExp(r'\\s').hasMatch(value)) {
+        RegExp(r'\s').hasMatch(value)) {
       throw ArgumentError.value(value, field, 'Must be a non-empty opaque token');
     }
   }
