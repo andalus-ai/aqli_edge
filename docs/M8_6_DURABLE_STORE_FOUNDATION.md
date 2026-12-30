@@ -10,8 +10,9 @@ weakening ACID guarantees.
 SQLite is the initial target because it is embedded and local-first. The
 versioned SQL migration is in `docs/storage/0001_orchestration.sql`. M8.6.1
 implements durable acceptance and queue admission; M8.6.2 implements fenced
-worker claims, lease recovery, checkpoints, cancellation and terminal writes.
-Outbox dispatch and operational recovery verification remain outstanding.
+worker claims, lease recovery, checkpoints, cancellation and terminal writes;
+M8.6.3 implements fenced at-least-once outbox delivery, retry and dead-letter
+state. Operational crash and platform recovery verification remain outstanding.
 
 ## Ownership
 
@@ -51,8 +52,10 @@ checksummed schema migration history.
 - **Terminal:** completion/failure/cancellation wins one conditional terminal
   transition; persist terminal event/metadata, release reservation exactly
   once, invalidate the lease and append outbox record in one transaction.
-- **Outbox:** insert with domain change; dispatch at-least-once outside the
-  transaction; mark delivered idempotently and deduplicate consumers by ID.
+- **Outbox:** insert with domain change; claim with a durable lease and fence;
+  publish at-least-once outside the transaction; acknowledge or reschedule
+  idempotently; dead-letter after a bounded attempt policy; consumers deduplicate
+  by stable event ID. See [M8.6.3](M8_6_3_TRANSACTIONAL_OUTBOX.md).
 
 Never run inference or external callbacks inside a database transaction.
 
